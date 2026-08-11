@@ -3,14 +3,39 @@ import React from "react";
 export function EtherlinkLogo({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 32 32"
+      viewBox="0 0 100 100"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      <rect width="32" height="32" rx="8" fill="#0052FF" />
-      <path d="M16 6.5L24 16L16 25.5L8 16L16 6.5Z" fill="white" />
-      <path d="M16 11.2L20 16L16 20.8L12 16L16 11.2Z" fill="#0052FF" />
+      <circle cx="50" cy="50" r="50" fill="#26E289" />
+      <circle cx="50" cy="50" r="37.5" fill="#18181B" />
+      <path
+        d="M22.5 50C22.5 34.8 34.8 22.5 50 22.5C54.8 22.5 59.3 23.7 63.3 25.9L55.8 33.4C54 32.8 52 32.5 50 32.5C40.3 32.5 32.5 40.3 32.5 50C32.5 52 32.8 54 33.4 55.8L25.9 63.3C23.7 59.3 22.5 54.8 22.5 50Z"
+        fill="#26E289"
+      />
+      <path
+        d="M77.5 50C77.5 65.2 65.2 77.5 50 77.5C45.2 77.5 40.7 76.3 36.7 74.1L44.2 66.6C46 67.2 48 67.5 50 67.5C59.7 67.5 67.5 59.7 67.5 50C67.5 48 67.2 46 66.6 44.2L74.1 36.7C76.3 40.7 77.5 45.2 77.5 50Z"
+        fill="#26E289"
+      />
+      <rect
+        x="36"
+        y="32"
+        width="40"
+        height="11"
+        rx="5.5"
+        transform="rotate(-45 36 32)"
+        fill="#26E289"
+      />
+      <rect
+        x="18"
+        y="50"
+        width="40"
+        height="11"
+        rx="5.5"
+        transform="rotate(-45 18 50)"
+        fill="#26E289"
+      />
     </svg>
   );
 }
@@ -37,20 +62,39 @@ export function EthLogo({ className = "w-6 h-6" }: { className?: string }) {
 export function UsdcLogo({ className = "w-6 h-6" }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 32 32"
+      viewBox="0 0 100 100"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      <circle cx="16" cy="16" r="16" fill="#2775CA" />
+      <circle cx="50" cy="50" r="50" fill="#155EEF" />
       <path
-        d="M16 6C10.48 6 6 10.48 6 16s4.48 10 10 10 10-4.48 10-10S21.52 6 16 6zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"
-        fill="#FFFFFF"
-        fillOpacity="0.4"
+        d="M40 20.5C28.2 24.8 19.5 36.3 19.5 50C19.5 63.7 28.2 75.2 40 79.5"
+        stroke="white"
+        strokeWidth="7"
+        strokeLinecap="round"
+        fill="none"
       />
       <path
-        d="M16.5 10.5c-2.2 0-3.7 1.1-4.2 2.7h2c.3-.7 1-1.1 2.2-1.1 1.2 0 2 .6 2 1.5 0 .8-.5 1.2-1.9 1.5l-1.5.3c-2.3.4-3.5 1.5-3.5 3.2 0 1.9 1.6 3.1 4 3.1 2.5 0 4-1.2 4.5-2.9h-2c-.3.8-1.2 1.3-2.5 1.3-1.3 0-2.1-.6-2.1-1.5 0-.8.6-1.3 2-1.6l1.5-.3c2.4-.4 3.6-1.5 3.6-3.3 0-1.9-1.5-3-4.1-3zM16 8.5v2h-1v-2h1zm0 13v2h-1v-2h1z"
-        fill="#FFFFFF"
+        d="M60 20.5C71.8 24.8 80.5 36.3 80.5 50C80.5 63.7 71.8 75.2 60 79.5"
+        stroke="white"
+        strokeWidth="7"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M50 17.5V82.5"
+        stroke="white"
+        strokeWidth="7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M59 34C59 29 55 25.5 50 25.5C45 25.5 41 29 41 34C41 40 45 42.5 50 44.5C55 46.5 59 49 59 55.5C59 62 54.5 65.5 50 65.5C44.5 65.5 41 61.5 41 56.5"
+        stroke="white"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
       />
     </svg>
   );
