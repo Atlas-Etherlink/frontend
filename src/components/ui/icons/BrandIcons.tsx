@@ -3,20 +3,14 @@ import React from "react";
 export function EtherlinkLogo({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 32 32"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      <rect width="24" height="24" rx="6" fill="#0052FF" />
-      <path
-        d="M12 4.5L18.5 12L12 19.5L5.5 12L12 4.5Z"
-        fill="white"
-      />
-      <path
-        d="M12 8L15.5 12L12 16L8.5 12L12 8Z"
-        fill="#0052FF"
-      />
+      <rect width="32" height="32" rx="8" fill="#0052FF" />
+      <path d="M16 6.5L24 16L16 25.5L8 16L16 6.5Z" fill="white" />
+      <path d="M16 11.2L20 16L16 20.8L12 16L16 11.2Z" fill="#0052FF" />
     </svg>
   );
 }
@@ -30,30 +24,12 @@ export function EthLogo({ className = "w-6 h-6" }: { className?: string }) {
       className={className}
     >
       <circle cx="16" cy="16" r="16" fill="#627EEA" />
-      <path
-        d="M16.498 4v8.87l7.497 3.35L16.498 4z"
-        fill="#C0CBF6"
-      />
-      <path
-        d="M16.498 4L9 16.22l7.498-3.35V4z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M16.498 21.968v6.027L24 17.616l-7.502 4.352z"
-        fill="#C0CBF6"
-      />
-      <path
-        d="M16.498 27.995v-6.028L9 17.616l7.498 10.379z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M16.498 20.573l7.497-4.353-7.497-3.348v7.701z"
-        fill="#8197E6"
-      />
-      <path
-        d="M9 16.22l7.498 4.353v-7.701L9 16.22z"
-        fill="#C0CBF6"
-      />
+      <path d="M16.498 4v8.87l7.497 3.35L16.498 4z" fill="#C0CBF6" />
+      <path d="M16.498 4L9 16.22l7.498-3.35V4z" fill="#FFFFFF" />
+      <path d="M16.498 21.968v6.027L24 17.616l-7.502 4.352z" fill="#C0CBF6" />
+      <path d="M16.498 27.995v-6.028L9 17.616l7.498 10.379z" fill="#FFFFFF" />
+      <path d="M16.498 20.573l7.497-4.353-7.497-3.348v7.701z" fill="#8197E6" />
+      <path d="M9 16.22l7.498 4.353v-7.701L9 16.22z" fill="#C0CBF6" />
     </svg>
   );
 }
@@ -68,7 +44,12 @@ export function UsdcLogo({ className = "w-6 h-6" }: { className?: string }) {
     >
       <circle cx="16" cy="16" r="16" fill="#2775CA" />
       <path
-        d="M16 7c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm.5 14.5v1.5h-1v-1.5c-2.02-.28-3.5-1.74-3.5-3.6 0-2.1 1.6-3.2 4.3-3.7 2.1-.38 2.7-.8 2.7-1.7 0-.9-.8-1.5-2.2-1.5-1.4 0-2.3.5-2.7 1.5h-2c.4-2 2.1-3.3 4.4-3.5V7.5h1v1.5c2 .28 3.5 1.6 3.5 3.5 0 2-1.5 3.1-4.2 3.6-2.2.4-2.8.9-2.8 1.8 0 .9.9 1.6 2.3 1.6 1.6 0 2.6-.7 3-1.8h2c-.4 2.1-2.2 3.5-4.8 3.8z"
+        d="M16 6C10.48 6 6 10.48 6 16s4.48 10 10 10 10-4.48 10-10S21.52 6 16 6zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"
+        fill="#FFFFFF"
+        fillOpacity="0.4"
+      />
+      <path
+        d="M16.5 10.5c-2.2 0-3.7 1.1-4.2 2.7h2c.3-.7 1-1.1 2.2-1.1 1.2 0 2 .6 2 1.5 0 .8-.5 1.2-1.9 1.5l-1.5.3c-2.3.4-3.5 1.5-3.5 3.2 0 1.9 1.6 3.1 4 3.1 2.5 0 4-1.2 4.5-2.9h-2c-.3.8-1.2 1.3-2.5 1.3-1.3 0-2.1-.6-2.1-1.5 0-.8.6-1.3 2-1.6l1.5-.3c2.4-.4 3.6-1.5 3.6-3.3 0-1.9-1.5-3-4.1-3zM16 8.5v2h-1v-2h1zm0 13v2h-1v-2h1z"
         fill="#FFFFFF"
       />
     </svg>
@@ -102,7 +83,7 @@ export function TezosLogo({ className = "w-6 h-6" }: { className?: string }) {
     >
       <circle cx="16" cy="16" r="16" fill="#2C7DF7" />
       <path
-        d="M10 9h12v3h-4.5v11h-3V12H10V9zm2 7.5h8v3h-8v-3z"
+        d="M9 10h14v2.5h-5.2v10.5h-3.6V12.5H9V10zm2.7 6.5h8.6v2.8h-5.6l5.6 4.7H16.4l-4.7-4.7v-2.8z"
         fill="#FFFFFF"
       />
     </svg>
