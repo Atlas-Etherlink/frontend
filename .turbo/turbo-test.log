@@ -1,0 +1,44 @@
+$ vitest run
+[33mThe plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the [1mresolve.tsconfigPaths[22m option. You can remove the plugin and set [1mresolve.tsconfigPaths: true[22m in your Vite config instead.[39m
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.10 [39m[90mF:/Atlas/apps/web[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Errors [49m[22m[31m⎯⎯⎯⎯⎯⎯[39m
+[31m[1m
+Vitest caught 2 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Error [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mError[22m: [vitest-pool]: Failed to start forks worker for test files F:/Atlas/apps/web/src/app/page.test.tsx.[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/vitest@4.1.10_@types+node@2_3e855fe6120481cf2e958bd94c731a5f/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:[2m3465:94[22m[39m
+[90m [2m❯[22m runNextTicks node:internal/process/task_queues:[2m65:5[22m[39m
+[90m [2m❯[22m listOnTimeout node:internal/timers:[2m567:9[22m[39m
+[90m [2m❯[22m processTimers node:internal/timers:[2m541:7[22m[39m
+[90m [2m❯[22m Pool.schedule ../../node_modules/.pnpm/vitest@4.1.10_@types+node@2_3e855fe6120481cf2e958bd94c731a5f/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:[2m3465:5[22m[39m
+
+[31m[1mCaused by: Error[22m: [vitest-pool-runner]: Timeout waiting for worker to respond[39m
+[90m [2m❯[22m Timeout.<anonymous> ../../node_modules/.pnpm/vitest@4.1.10_@types+node@2_3e855fe6120481cf2e958bd94c731a5f/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:[2m3041:58[22m[39m
+[90m [2m❯[22m listOnTimeout node:internal/timers:[2m605:17[22m[39m
+[90m [2m❯[22m processTimers node:internal/timers:[2m541:7[22m[39m
+
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Error [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mError[22m: [vitest-pool]: Failed to start forks worker for test files F:/Atlas/apps/web/tests/foundation.spec.ts.[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/vitest@4.1.10_@types+node@2_3e855fe6120481cf2e958bd94c731a5f/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:[2m3465:94[22m[39m
+[90m [2m❯[22m Pool.schedule ../../node_modules/.pnpm/vitest@4.1.10_@types+node@2_3e855fe6120481cf2e958bd94c731a5f/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:[2m3465:5[22m[39m
+
+[31m[1mCaused by: Error[22m: [vitest-pool-runner]: Timeout waiting for worker to respond[39m
+[90m [2m❯[22m Timeout.<anonymous> ../../node_modules/.pnpm/vitest@4.1.10_@types+node@2_3e855fe6120481cf2e958bd94c731a5f/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:[2m3041:58[22m[39m
+[90m [2m❯[22m listOnTimeout node:internal/timers:[2m605:17[22m[39m
+[90m [2m❯[22m processTimers node:internal/timers:[2m541:7[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39m
+
+
+[2m Test Files [22m [2mno tests[22m
+[2m      Tests [22m [2mno tests[22m
+[2m     Errors [22m [1m[31m2 errors[39m[22m
+[2m   Start at [22m 15:56:10
+[2m   Duration [22m 60.14s[2m (transform 0ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)[22m
+
+[ELIFECYCLE] Test failed. See above for more details.
