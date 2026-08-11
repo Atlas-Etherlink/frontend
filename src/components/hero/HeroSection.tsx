@@ -1,11 +1,5 @@
+import Image from "next/image";
 import React from "react";
-import {
-  EtherlinkLogo,
-  EthLogo,
-  UsdcLogo,
-  BtcLogo,
-  TezosLogo,
-} from "@/components/ui/icons/BrandIcons";
 
 export function HeroSection() {
   return (
@@ -49,7 +43,13 @@ export function HeroSection() {
           <span className="text-secondary">Live on</span>
           {/* Official Etherlink Logo & Name */}
           <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
-            <EtherlinkLogo className="w-4 h-4" />
+            <Image
+              src="/tokens/etherlink.svg"
+              alt="Etherlink Logo"
+              width={16}
+              height={16}
+              className="w-4 h-4 rounded-sm"
+            />
             Etherlink
           </span>
         </div>
@@ -88,13 +88,37 @@ export function HeroSection() {
           .
         </p>
 
-        {/* Bottom Token Stack Badge with Official Token Icons */}
+        {/* Bottom Token Stack Badge with Official Token SVG Images */}
         <div className="mt-8 inline-flex items-center gap-2">
           <div className="flex -space-x-2 overflow-hidden items-center">
-            <EthLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
-            <UsdcLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
-            <BtcLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
-            <TezosLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
+            <Image
+              src="/tokens/eth.svg"
+              alt="ETH"
+              width={24}
+              height={24}
+              className="w-6 h-6 rounded-full ring-2 ring-white"
+            />
+            <Image
+              src="/tokens/usdc.svg"
+              alt="USDC"
+              width={24}
+              height={24}
+              className="w-6 h-6 rounded-full ring-2 ring-white"
+            />
+            <Image
+              src="/tokens/wbtc.svg"
+              alt="WBTC"
+              width={24}
+              height={24}
+              className="w-6 h-6 rounded-full ring-2 ring-white"
+            />
+            <Image
+              src="/tokens/wxtz.svg"
+              alt="WXTZ"
+              width={24}
+              height={24}
+              className="w-6 h-6 rounded-full ring-2 ring-white"
+            />
           </div>
 
           <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-secondary border border-border-subtle shadow-xs">
