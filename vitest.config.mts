@@ -5,7 +5,9 @@ import tsconfigPaths from "vite-tsconfig-paths";
 export default defineConfig({
   plugins: [tsconfigPaths(), react()],
   test: {
-    environment: "jsdom",
+    environment: "happy-dom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    exclude: ["node_modules", "tests"],
     setupFiles: ["./vitest.setup.ts"],
     coverage: {
       provider: "v8",

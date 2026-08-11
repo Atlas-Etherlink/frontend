@@ -1,12 +1,12 @@
 {
-  "name": "@morpho-etherlink/web",
+  "name": "atlas-frontend",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -36,7 +36,7 @@
     "@vitest/coverage-v8": "latest",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
-    "jsdom": "latest",
+    "happy-dom": "latest",
     "tailwindcss": "^4",
     "typescript": "5.9.3",
     "vite-tsconfig-paths": "latest",
