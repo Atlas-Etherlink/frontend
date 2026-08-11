@@ -4,34 +4,56 @@ import React from "react";
 export function HeroSection() {
   return (
     <section className="relative w-full max-w-5xl mx-auto rounded-[32px] border border-border/80 bg-white/70 p-8 sm:p-14 text-center shadow-xs backdrop-blur-xs overflow-hidden">
-      {/* Background Decorative Coin Vectors (Faint Watermarks) */}
+      {/* Background Decorative Token Watermarks (Matching Token Logos) */}
+      
+      {/* Top-Left: USDC Token Watermark */}
       <div
-        className="absolute -top-10 -left-10 w-48 h-48 opacity-[0.07] pointer-events-none select-none"
+        className="absolute -top-12 -left-12 w-64 h-64 opacity-[0.06] pointer-events-none select-none text-primary"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="50" cy="50" r="45" />
-          <circle cx="50" cy="50" r="38" strokeDasharray="4 2" />
-          <path d="M40 35h15a10 10 0 0 1 0 20H40v15h20M50 25v50" />
+        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="50" cy="50" r="46" />
+          <path d="M38 22C27 26.5 19 37.5 19 50c0 12.5 8 23.5 19 28" strokeDasharray="3 2" />
+          <path d="M62 22C73 26.5 81 37.5 81 50c0 12.5-8 23.5-19 28" strokeDasharray="3 2" />
+          <path d="M50 16v68M60 33c0-5.5-4.5-9-10-9s-10 3.5-10 9c0 7 5.5 10 10 12c4.5 2 10 5 10 12c0 5.5-4.5 9-10 9c-6.5 0-10-4.5-10-10" />
         </svg>
       </div>
+
+      {/* Top-Right: Ethereum Diamond Watermark */}
       <div
-        className="absolute -top-12 -right-8 w-56 h-56 opacity-[0.07] pointer-events-none select-none"
+        className="absolute -top-16 -right-12 w-72 h-72 opacity-[0.06] pointer-events-none select-none text-primary"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="50" cy="50" r="45" />
-          <path d="M50 20 L25 50 L50 65 L75 50 Z" />
-          <path d="M25 50 L50 80 L75 50" />
+        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="50" cy="50" r="46" />
+          <path d="M50 15 L22 50 L50 66 L78 50 Z" />
+          <path d="M50 15 L50 66 M22 50 L78 50" />
+          <path d="M22 50 L50 85 L78 50 M50 66 L50 85" />
         </svg>
       </div>
+
+      {/* Bottom-Left: Tezos (tz) Watermark */}
       <div
-        className="absolute -bottom-12 left-1/4 w-40 h-40 opacity-[0.05] pointer-events-none select-none"
+        className="absolute -bottom-16 left-6 w-56 h-56 opacity-[0.05] pointer-events-none select-none text-primary"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="50" cy="50" r="45" />
-          <path d="M35 30 L65 30 L50 70 Z" />
+        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="50" cy="50" r="46" />
+          <path d="M30 28.5h12.5V16c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v12.5h20c1.1 0 2 .9 2 2v3.5c0 1.1-.9 2-2 2H50.5v17.8c0 4.8 2.6 7.2 7.8 7.2 3.1 0 5.6-1 7.2-2.6" />
+          <path d="M48.5 34H70L49.5 54H68" />
+        </svg>
+      </div>
+
+      {/* Bottom-Right: Bitcoin (BTC) Watermark */}
+      <div
+        className="absolute -bottom-16 -right-10 w-60 h-60 opacity-[0.05] pointer-events-none select-none text-primary"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="50" cy="50" r="46" />
+          <g transform="rotate(14 50 50)">
+            <path d="M66 41.5c1-6.5-4-10-10.8-12.3l2.2-8.8-5.3-1.3-2.1 8.5c-1.4-.3-2.9-.7-4.4-1l2.1-8.5-5.3-1.3-2.2 8.8c-1.2-.3-2.4-.6-3.5-.9l-7.3-1.8-1.4 5.6s3.9.9 3.8.9c2.1.5 2.5 2 2.2 3.2l-2.6 10.3c.2 0 .4.1.6.2l-.6-.1-3.6 14.5c-.3.7-1 1.8-2.6 1.4 0 0-3.8-.9-3.8-.9l-2.7 6.2 6.9 1.7c1.3.3 2.6.7 3.8 1l-2.2 9 5.3 1.3 2.2-8.8c1.5.4 2.9.7 4.4 1l-2.2 8.8 5.3 1.3 2.2-8.8c9.1 1.7 15.9.9 18.8-7.2 2.3-6.5-.1-10.2-4.8-12.6 3.4-.8 6-3 6.7-7.8z" />
+          </g>
         </svg>
       </div>
 
