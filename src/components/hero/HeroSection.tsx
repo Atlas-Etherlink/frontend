@@ -1,4 +1,11 @@
 import React from "react";
+import {
+  EtherlinkLogo,
+  EthLogo,
+  UsdcLogo,
+  BtcLogo,
+  TezosLogo,
+} from "@/components/ui/icons/BrandIcons";
 
 export function HeroSection() {
   return (
@@ -40,21 +47,9 @@ export function HeroSection() {
         <div className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-primary border border-border-subtle shadow-xs mb-6">
           <span className="h-2 w-2 rounded-full bg-positive animate-pulse" />
           <span className="text-secondary">Live on</span>
-          {/* Etherlink Logo */}
+          {/* Official Etherlink Logo & Name */}
           <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="text-[#2563EB]"
-            >
-              <rect width="24" height="24" rx="6" fill="#2563EB" />
-              <path
-                d="M7 12L12 7L17 12L12 17L7 12Z"
-                fill="white"
-              />
-            </svg>
+            <EtherlinkLogo className="w-4 h-4" />
             Etherlink
           </span>
         </div>
@@ -93,25 +88,13 @@ export function HeroSection() {
           .
         </p>
 
-        {/* Bottom Token Stack Badge */}
+        {/* Bottom Token Stack Badge with Official Token Icons */}
         <div className="mt-8 inline-flex items-center gap-2">
-          <div className="flex -space-x-2 overflow-hidden">
-            {/* WETH Token Icon */}
-            <div className="inline-block h-6 w-6 rounded-full bg-slate-900 ring-2 ring-white flex items-center justify-center text-[10px] text-white font-bold">
-              Ξ
-            </div>
-            {/* USDC Token Icon */}
-            <div className="inline-block h-6 w-6 rounded-full bg-blue-600 ring-2 ring-white flex items-center justify-center text-[10px] text-white font-bold">
-              $
-            </div>
-            {/* WBTC Token Icon */}
-            <div className="inline-block h-6 w-6 rounded-full bg-amber-500 ring-2 ring-white flex items-center justify-center text-[10px] text-white font-bold">
-              ₿
-            </div>
-            {/* WXTZ Token Icon */}
-            <div className="inline-block h-6 w-6 rounded-full bg-indigo-600 ring-2 ring-white flex items-center justify-center text-[10px] text-white font-bold">
-              ꜩ
-            </div>
+          <div className="flex -space-x-2 overflow-hidden items-center">
+            <EthLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
+            <UsdcLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
+            <BtcLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
+            <TezosLogo className="w-6 h-6 ring-2 ring-white rounded-full" />
           </div>
 
           <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-secondary border border-border-subtle shadow-xs">
