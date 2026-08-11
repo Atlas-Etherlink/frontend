@@ -2,14 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Home from "./page";
 
-describe("Home Page Foundation", () => {
-  it("renders main title and foundation status message", () => {
+describe("Home Page", () => {
+  it("renders main title and subtext", () => {
     render(<Home />);
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Atlas");
-    expect(screen.getByText("Foundation ready.")).toBeInTheDocument();
-    expect(
-      screen.getByText(/No wallet connection or protocol transaction is active yet/i)
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /Non-custodial yield opportunities on Etherlink/i
+    );
+    expect(screen.getByText(/Compare net APY, risk tiers/i)).toBeInTheDocument();
   });
 });
