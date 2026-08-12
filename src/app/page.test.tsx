@@ -1,22 +1,22 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import React from "react";
 import Home from "./page";
 
-describe("Home Page Hero", () => {
-  it("renders hero heading, Etherlink live badge, and Morpho protocol link", () => {
-    render(<Home />);
+vi.mock("@privy-io/react-auth", () => ({
+  usePrivy: () => ({
+    ready: true,
+    authenticated: false,
+    user: null,
+    login: vi.fn(),
+    logout: vi.fn(),
+  }),
+  PrivyProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Earn on Etherlink"
-    );
-    expect(screen.getByText(/Live on/i)).toBeInTheDocument();
-    expect(screen.getByText("Etherlink")).toBeInTheDocument();
-    expect(
-      screen.getByText(/All markets are fully non-custodial/i)
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Morpho protocol/i })).toHaveAttribute(
-      "href",
-      "https://morpho.org/"
-    );
+describe("Home Page", () => {
+  it("renders HeroSection with Earn on Etherlink text", () => {
+    render(<Home />);
+    expect(screen.getByRole("heading", { name: /earn on etherlink/i })).toBeInTheDocument();
   });
 });

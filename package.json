@@ -13,6 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@privy-io/react-auth": "^3.37.0",
     "@tanstack/react-query": "latest",
     "graphql": "16.11.0",
     "graphql-request": "latest",

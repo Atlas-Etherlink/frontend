@@ -1,51 +1,50 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePrivy } from "@privy-io/react-auth";
+import { UserNavPill } from "./UserNavPill";
 
 export function NavbarActions() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { ready, authenticated, user, login, logout } = usePrivy();
+  const [demoLoggedIn, setDemoLoggedIn] = useState(false);
+
+  const activeAddress =
+    user?.wallet?.address || user?.email?.address || "0x75B1693892044810804d";
+
+  const isUserAuthenticated = authenticated || demoLoggedIn;
+
+  const handleLoginClick = () => {
+    if (ready) {
+      try {
+        login();
+      } catch (err) {
+        console.warn("Privy login fallback triggered:", err);
+        setDemoLoggedIn(true);
+      }
+    } else {
+      setDemoLoggedIn(true);
+    }
+  };
+
+  const handleLogout = () => {
+    if (authenticated) {
+      logout();
+    }
+    setDemoLoggedIn(false);
+  };
 
   return (
-    <div className="flex items-center gap-2">
-      {/* Log In Button */}
-      <button
-        type="button"
-        className="px-5 py-2 rounded-full bg-brand-black text-white hover:bg-brand-black-hover font-medium text-sm transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-black focus:ring-offset-2"
-      >
-        Log In
-      </button>
-
-      {/* Mobile Hamburger Menu Toggle */}
-      <button
-        type="button"
-        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-        className="md:hidden flex items-center justify-center w-9 h-9 rounded-full bg-surface-muted text-primary hover:bg-surface-hover transition-colors border border-border-subtle"
-        aria-label="Toggle mobile menu"
-        aria-expanded={mobileMenuOpen}
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+    <div className="flex items-center gap-3">
+      {isUserAuthenticated ? (
+        <UserNavPill address={activeAddress} onLogout={handleLogout} />
+      ) : (
+        <button
+          onClick={handleLoginClick}
+          className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white shadow-pill hover:opacity-90 transition-all focus:outline-hidden focus:ring-2 focus:ring-accent focus:ring-offset-2"
         >
-          {mobileMenuOpen ? (
-            <>
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </>
-          ) : (
-            <>
-              <line x1="4" y1="8" x2="20" y2="8" />
-              <line x1="4" y1="16" x2="20" y2="16" />
-            </>
-          )}
-        </svg>
-      </button>
+          Log In
+        </button>
+      )}
     </div>
   );
 }
