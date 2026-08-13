@@ -28,7 +28,7 @@ Establish the application skeleton, Etherlink chain configuration, official Morp
 
 ## In Progress
 
-- Task 01 complete; ready for Task 02.
+- Task 03 - Read-only vault markets: API-backed screen in implementation and verification.
 
 ## Next Up
 
@@ -126,6 +126,18 @@ Acceptance criteria:
 - APY, token price, and withdrawable liquidity can change between display and execution.
 
 ## Session Notes
+
+### 2026-08-13 - Frontend Task 03 started
+
+- Added a read-only markets table backed by the versioned Atlas vault API, with
+  search, asset filters, and explicit loading, empty, and unavailable states.
+- The page presents only API-provided identity, asset, native APY, TVL,
+  liquidity, version, and review status. Rewards and risk ratings are not
+  invented because they are not present in this API contract.
+- Verified the local Next.js same-origin API route against the running backend:
+  `atlas.vaults.v1` returned live catalog rows including `Gauntlet USDC Prime`.
+  Browser PNG capture remains pending because the in-app browser connection
+  timed out repeatedly.
 
 ### 2026-08-11
 

@@ -3,7 +3,7 @@ import React from "react";
 
 export function HeroSection() {
   return (
-    <section className="relative w-full max-w-5xl mx-auto rounded-[32px] border border-border/80 bg-white/70 p-8 sm:p-14 text-center shadow-xs backdrop-blur-xs overflow-hidden">
+    <section className="relative w-full rounded-[32px] border border-border/80 bg-white/70 p-8 sm:p-14 text-center shadow-xs backdrop-blur-xs overflow-hidden">
       {/* Background Decorative Token Watermarks (Matching Token Logos) */}
       
       {/* Top-Left: USDC Token Watermark */}
@@ -65,12 +65,10 @@ export function HeroSection() {
           <span className="text-secondary">Live on</span>
           {/* Official Etherlink Logo & Name */}
           <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
-            <Image
+            <img
               src="/tokens/etherlink.svg"
               alt="Etherlink Logo"
-              width={16}
-              height={16}
-              className="w-4 h-4 rounded-sm"
+              className="w-4 h-4 rounded-sm object-contain"
             />
             Etherlink
           </span>
@@ -113,33 +111,25 @@ export function HeroSection() {
         {/* Bottom Token Stack Badge with Official Token SVG Images */}
         <div className="mt-8 inline-flex items-center gap-2">
           <div className="flex -space-x-2 overflow-hidden items-center">
-            <Image
+            <img
               src="/tokens/eth.svg"
               alt="ETH"
-              width={24}
-              height={24}
-              className="w-6 h-6 rounded-full ring-2 ring-white"
+              className="w-6 h-6 rounded-full ring-2 ring-white object-contain"
             />
-            <Image
+            <img
               src="/tokens/usdc.svg"
               alt="USDC"
-              width={24}
-              height={24}
-              className="w-6 h-6 rounded-full ring-2 ring-white"
+              className="w-6 h-6 rounded-full ring-2 ring-white object-contain"
             />
-            <Image
+            <img
               src="/tokens/wbtc.svg"
               alt="WBTC"
-              width={24}
-              height={24}
-              className="w-6 h-6 rounded-full ring-2 ring-white"
+              className="w-6 h-6 rounded-full ring-2 ring-white object-contain"
             />
-            <Image
+            <img
               src="/tokens/wxtz.svg"
               alt="WXTZ"
-              width={24}
-              height={24}
-              className="w-6 h-6 rounded-full ring-2 ring-white"
+              className="w-6 h-6 rounded-full ring-2 ring-white object-contain"
             />
           </div>
 
