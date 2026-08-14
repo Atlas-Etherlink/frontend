@@ -1,3 +1,0 @@
-$ tsc --noEmit
-src/app/layout.tsx(10,50): error TS2304: Cannot find name 'LayoutProps'.
-[ELIFECYCLE] Command failed with exit code 2.
