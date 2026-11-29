@@ -1,12 +1,12 @@
 # Atlas — Frontend Application
 
-Non-custodial web application for Morpho Vault V1.1 on Etherlink.
+Non-custodial Earn application for **Tezos X**. The current MVP targets Morpho Vault V1.1 on the Tezos X EVM interface (Etherlink, chain ID 42793).
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (App Router) + React 19 + TypeScript
+- **Framework**: Next.js 16.3 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS
-- **Wallet & Onchain**: Wagmi + Viem
+- **Wallet & Onchain**: Privy + Wagmi + Viem
 - **Async State**: TanStack Query
 - **Validation**: Zod
 - **Testing**: Vitest, Testing Library, Playwright
