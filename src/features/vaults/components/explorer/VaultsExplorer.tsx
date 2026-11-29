@@ -2,20 +2,37 @@
 
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
-import { getVaultOpportunities } from "../../api/get-vaults";
+import { getCrossChainOpportunities, getVaultOpportunities } from "../../api/get-vaults";
 import { useVaultFilters } from "../../hooks/useVaultFilters";
+import type { VaultOpportunity } from "../../types";
 import { VaultsFilterBar } from "./VaultsFilterBar";
 import { VaultsPagination } from "./VaultsPagination";
 import { VaultsTable } from "./VaultsTable";
 
+type ExplorerSource = "approved" | "crossChain";
+
 interface VaultsExplorerProps {
   title?: string;
+  /** "approved": reviewed Tezos X vaults. "crossChain": read-only rows on other chains. */
+  source?: ExplorerSource;
 }
 
-export function VaultsExplorer({ title = "Vaults" }: VaultsExplorerProps) {
+const SOURCES: Record<
+  ExplorerSource,
+  { queryKey: readonly string[]; fetch: () => Promise<{ items: VaultOpportunity[]; policy_notice: string }> }
+> = {
+  approved: { queryKey: ["atlas", "vaults", "v1"], fetch: getVaultOpportunities },
+  crossChain: { queryKey: ["atlas", "opportunities", "v1"], fetch: getCrossChainOpportunities },
+};
+
+export function VaultsExplorer({ title = "Vaults", source = "approved" }: VaultsExplorerProps) {
+  const config = SOURCES[source];
+  const isCrossChain = source === "crossChain";
+  const headingId = isCrossChain ? "cross-chain-heading" : "markets-heading";
+
   const vaultsQuery = useQuery({
-    queryKey: ["atlas", "vaults", "v1"],
-    queryFn: getVaultOpportunities,
+    queryKey: config.queryKey,
+    queryFn: config.fetch,
   });
 
   const {
@@ -35,16 +52,27 @@ export function VaultsExplorer({ title = "Vaults" }: VaultsExplorerProps) {
 
   return (
     <section
-      aria-labelledby="markets-heading"
+      aria-labelledby={headingId}
       className="rounded-3xl border border-border bg-surface p-3 shadow-pill sm:p-5"
     >
       <VaultsFilterBar
         title={title}
+        headingId={headingId}
         query={query}
         isSearchOpen={isSearchOpen}
         setIsSearchOpen={setIsSearchOpen}
         onSearchChange={handleSearchChange}
       />
+
+      {isCrossChain && (
+        <p
+          role="note"
+          className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <strong>Not depositable from Tezos X.</strong> These vaults are on other chains and are shown for
+          comparison only. They passed a draft data screen, not an Atlas review.
+        </p>
+      )}
 
       <VaultsTable
         vaults={paginatedVaults}
@@ -54,6 +82,11 @@ export function VaultsExplorer({ title = "Vaults" }: VaultsExplorerProps) {
         sortKey={sortKey}
         sortDirection={sortDirection}
         onSort={handleSort}
+        interactive={!isCrossChain}
+        caption={isCrossChain ? "Read-only opportunities on other chains" : "Approved Tezos X vaults"}
+        emptyMessage={
+          query ? "No vaults match the search query." : isCrossChain ? "No cross-chain opportunities." : "No approved vaults yet."
+        }
       />
 
       {vaultsQuery.data && (
@@ -64,6 +97,10 @@ export function VaultsExplorer({ title = "Vaults" }: VaultsExplorerProps) {
           displayedItemsCount={paginatedVaults.length}
           onPageChange={setCurrentPage}
         />
+      )}
+
+      {vaultsQuery.data?.policy_notice && (
+        <p className="mt-3 px-2 text-xs text-secondary">{vaultsQuery.data.policy_notice}</p>
       )}
     </section>
   );

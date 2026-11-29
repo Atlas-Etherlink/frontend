@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import React from "react";
 import { getVaultOpportunities, VaultDetailView } from "@/features/vaults";
@@ -20,9 +21,6 @@ export default function VaultDetailPage() {
       (v) =>
         v.chain_id === chainIdParam &&
         v.vault_address.toLowerCase() === addressParam
-    ) ||
-    vaultsQuery.data?.items.find(
-      (v) => v.vault_address.toLowerCase() === addressParam
     );
 
   if (vaultsQuery.isLoading) {
@@ -51,29 +49,21 @@ export default function VaultDetailPage() {
   }
 
   if (!vault) {
-    const fallbackVault = {
-      chain_id: chainIdParam || 8453,
-      vault_address: addressParam || "0x0000000000000000000000000000000000000000",
-      version: "v2" as const,
-      name: "Steakhouse Prime USDC",
-      symbol: "spUSDC",
-      asset: { symbol: "USDC", decimals: 6 },
-      metrics: {
-        tvl_usd: 597820000,
-        liquidity_usd: 204180000,
-        native_apy: 0.0385,
-        net_apy: 0.0412,
-        rewards_apr: 0.0027,
-        has_rewards: true,
-      },
-      curator: { name: "Steakhouse Financial", image: "/curators/steakhouse.svg" },
-      chain_network: chainIdParam === 42793 ? "Etherlink" : "Base",
-      exposure: ["USDC", "cbBTC", "WETH", "cbETH"],
-      fetched_at: new Date().toISOString(),
-      eligible_for_review: true,
-    };
-
-    return <VaultDetailView vault={fallbackVault} />;
+    // Only approved, verified vaults have detail pages; never render placeholder data.
+    return (
+      <div className="rounded-3xl border border-border bg-surface p-8 text-center shadow-pill">
+        <h1 className="font-medium text-primary">Vault not found</h1>
+        <p className="mt-1 text-sm text-secondary">
+          This address is not an approved Atlas vault on this network.
+        </p>
+        <Link
+          href="/"
+          className="mt-4 inline-block rounded-full bg-primary px-5 py-2 font-semibold text-white transition-opacity hover:opacity-90"
+        >
+          Back to vaults
+        </Link>
+      </div>
+    );
   }
 
   return <VaultDetailView vault={vault} />;

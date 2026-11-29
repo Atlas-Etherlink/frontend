@@ -4,6 +4,7 @@ import {
   formatCurrency,
   formatNativeAmount,
   formatPillUsd,
+  formatUsdOrUnavailable,
   shortAddress,
 } from "./formatters";
 
@@ -17,6 +18,16 @@ describe("formatters utility", () => {
     it("formats compact currency values correctly", () => {
       expect(formatPillUsd(1250000)).toBe("$1.25M");
       expect(formatPillUsd(500)).toBe("$500.00");
+    });
+  });
+
+  describe("formatUsdOrUnavailable", () => {
+    it("never shows missing data as zero", () => {
+      expect(formatUsdOrUnavailable(null)).toBe("Unavailable");
+      expect(formatUsdOrUnavailable(undefined)).toBe("Unavailable");
+      expect(formatUsdOrUnavailable(Number.NaN)).toBe("Unavailable");
+      expect(formatUsdOrUnavailable(0)).toBe("$0.00");
+      expect(formatUsdOrUnavailable(3_015_818)).toBe("$3.02M");
     });
   });
 

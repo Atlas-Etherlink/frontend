@@ -145,3 +145,10 @@ Acceptance criteria:
 - Source baseline: supplied Morpho developer documentation and Atlas overview.
 - No application repository or deployed product was inspected during this documentation step.
 - Resume with **Unit 1 — Repository Foundation** after the repository location and package manager are known.
+
+### 2026-11-29 - frontend#10 approved-vault risk display and cross-chain split
+
+- The explorer reads the approved Tezos X vaults (`/api/vaults` → backend `/v1/vaults`) and, separately, the read-only cross-chain rows (`/api/opportunities`), labelled "Not depositable from Tezos X". The browser now goes through same-origin proxy routes, which fixes the CORS dead end.
+- Risk tier badge (text plus symbol), human-readable warnings, and a Risk panel with review date, onchain verification block, and deposit status. `canDeposit` requires both `feature_flags` containing `deposit` and `depositable_from_tezos_x`.
+- Removed invented data: the default 0.89% rewards APR, the "Clearstar" default curator, guessed exposure icons, the "blue-chip" description, "Rewards Active", and the fake fallback vault on unknown addresses. Null metrics show "Unavailable", never "$0.00". The stray "$" prefix is gone.
+- Verification: typecheck, lint (0 errors), 27/27 tests, and production build pass on Node 24 with pnpm 11. Screenshots against live mainnet data are in `context/snapshots/fe-10/`.
