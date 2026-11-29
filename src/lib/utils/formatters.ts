@@ -7,6 +7,16 @@
  */
 export function formatPillUsd(value: number | null | undefined): string {
   if (value === null || value === undefined || isNaN(value)) return "$0.00";
+  // Compact notation drops trailing zeros on some ICU versions ("$500" vs "$500.00"),
+  // so values below 1,000 use the standard format for a stable two-decimal result.
+  if (Math.abs(value) < 1000) {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  }
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
