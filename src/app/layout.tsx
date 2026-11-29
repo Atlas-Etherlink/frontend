@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/navbar/Navbar";
+import { NetworkSwitcher } from "@/components/network/NetworkSwitcher";
+import { NetworkProvider } from "@/components/providers/NetworkProvider";
 import { Web3Provider } from "@/components/providers/Web3Provider";
 
 const inter = Inter({
@@ -33,12 +35,15 @@ export default function RootLayout({
       className={`${inter.variable} ${playfair.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-canvas text-primary bg-dot-pattern">
-        <Web3Provider>
-          <Navbar />
-          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-            {children}
-          </main>
-        </Web3Provider>
+        <NetworkProvider>
+          <Web3Provider>
+            <Navbar />
+            <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24">
+              {children}
+            </main>
+            <NetworkSwitcher />
+          </Web3Provider>
+        </NetworkProvider>
       </body>
     </html>
   );
