@@ -2,13 +2,16 @@
 export * from "./types";
 
 // API
-export { getVaultOpportunities } from "./api/get-vaults";
+export { getCrossChainOpportunities, getVaultOpportunities } from "./api/get-vaults";
 
 // Hooks
 export { useVaultFilters } from "./hooks/useVaultFilters";
 
 // Utils
 export { getCurator, getVaultExposures } from "./utils/vault-helpers";
+export { canDeposit, describeRiskWarning, riskTierLabel, RISK_WARNING_LABELS } from "./utils/risk";
+export { RiskTierBadge } from "./components/RiskTierBadge";
+export { VaultRiskPanel } from "./components/detail/VaultRiskPanel";
 
 // Explorer Components
 export { VaultsExplorer, MarketsExplorer } from "./components/explorer/VaultsExplorer";

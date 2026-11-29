@@ -1,7 +1,8 @@
 import type { VaultOpportunity } from "../types";
 
 /**
- * Returns an array of token symbols representing the collateral & market exposures of a vault.
+ * Returns the token symbols a vault is exposed to, from API data only.
+ * Returns an empty array when no allocation data exists; never guesses.
  */
 export function getVaultExposures(vault: VaultOpportunity): string[] {
   if (vault.exposure && vault.exposure.length > 0) return vault.exposure;
@@ -25,53 +26,30 @@ export function getVaultExposures(vault: VaultOpportunity): string[] {
     if (symbols.size > 0) return Array.from(symbols);
   }
 
-  const name = (vault.name ?? "").toLowerCase();
-  if (name.includes("3jane")) {
-    return ["3jane_usd3", "usdc"];
-  }
-
-  const sym = (vault.asset?.symbol ?? "USDC").toUpperCase();
-  if (sym.includes("USDC") || sym.includes("USDT") || sym.includes("DAI")) {
-    return [sym, "cbBTC", "WETH"];
-  }
-  if (sym.includes("ETH") || sym.includes("WETH")) {
-    return ["WETH", "USDC", "cbBTC"];
-  }
-  if (sym.includes("BTC") || sym.includes("WBTC")) {
-    return ["WBTC", "USDC", "WETH"];
-  }
-  if (sym.includes("XTZ")) {
-    return ["WXTZ", "USDC", "WETH"];
-  }
-  return [sym];
+  return [];
 }
 
+const CURATOR_LOGOS: Record<string, string> = {
+  Clearstar: "/curators/clearstar.svg",
+  Gauntlet: "/curators/gauntlet.svg",
+  Steakhouse: "/curators/steakhouse.svg",
+  "Steakhouse Financial": "/curators/steakhouse.svg",
+  "Re7 Labs": "/curators/re7.svg",
+  "B.Protocol": "/curators/bprotocol.svg",
+};
+
 /**
- * Extracts curator metadata and image logo for a vault.
+ * Curator display data from the API. Unknown curators are shown as unavailable,
+ * never attributed to a guessed curator.
  */
 export function getCurator(vault: VaultOpportunity): {
   name: string;
   image?: string | undefined;
+  known: boolean;
 } {
-  if (vault.curator?.name) {
-    return { name: vault.curator.name, image: vault.curator.image ?? undefined };
+  const name = vault.curator?.name?.trim();
+  if (name) {
+    return { name, image: vault.curator?.image ?? CURATOR_LOGOS[name], known: true };
   }
-
-  const name = vault.name ?? "";
-  if (name.includes("3Jane") || name.includes("Clearstar")) {
-    return { name: "Clearstar", image: "/curators/clearstar.svg" };
-  }
-  if (name.includes("Gauntlet")) {
-    return { name: "Gauntlet", image: "/curators/gauntlet.svg" };
-  }
-  if (name.includes("Steakhouse")) {
-    return { name: "Steakhouse", image: "/curators/steakhouse.svg" };
-  }
-  if (name.includes("Re7")) {
-    return { name: "Re7 Labs", image: "/curators/re7.svg" };
-  }
-  if (name.includes("Block Analitica") || name.includes("B.Protocol")) {
-    return { name: "B.Protocol", image: "/curators/bprotocol.svg" };
-  }
-  return { name: "Clearstar", image: "/curators/clearstar.svg" };
+  return { name: "Unavailable", known: false };
 }

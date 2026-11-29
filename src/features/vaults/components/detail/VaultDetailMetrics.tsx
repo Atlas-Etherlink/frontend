@@ -2,11 +2,7 @@
 
 import React, { useState } from "react";
 import { TokenIcon } from "@/components/ui/TokenIcon";
-import {
-  formatApy,
-  formatNativeAmount,
-  formatPillUsd,
-} from "@/lib/utils/formatters";
+import { formatApy, formatUsdOrUnavailable } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
 import { getVaultExposures } from "../../utils/vault-helpers";
 
@@ -49,9 +45,9 @@ interface VaultDetailMetricsProps {
 export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
   const [showRewardsTooltip, setShowRewardsTooltip] = useState(false);
 
-  const assetSymbol = vault.asset?.symbol ?? "USDC";
   const nativeApy = vault.metrics.native_apy;
-  const rewardsApr = vault.metrics.rewards_apr ?? 0.0089;
+  const rewardsApr = vault.metrics.rewards_apr ?? null;
+  const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
   const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy;
   const exposures = getVaultExposures(vault);
 
@@ -64,11 +60,8 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
         </span>
         <div className="mt-2">
           <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
-            {formatPillUsd(vault.metrics.tvl_usd)}
+            {formatUsdOrUnavailable(vault.metrics.tvl_usd)}
           </span>
-          <p className="mt-1 text-xs text-secondary tabular-nums font-medium">
-            {formatNativeAmount(vault.metrics.tvl_usd, assetSymbol)}
-          </p>
         </div>
       </div>
 
@@ -85,11 +78,8 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
         </div>
         <div className="mt-2">
           <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
-            {formatPillUsd(vault.metrics.liquidity_usd)}
+            {formatUsdOrUnavailable(vault.metrics.liquidity_usd)}
           </span>
-          <p className="mt-1 text-xs text-secondary tabular-nums font-medium">
-            {formatNativeAmount(vault.metrics.liquidity_usd, assetSymbol)}
-          </p>
         </div>
       </div>
 
@@ -99,16 +89,22 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
           Exposure
         </span>
         <div className="mt-2">
-          <div className="flex -space-x-2 overflow-hidden items-center py-1">
-            {exposures.map((tokenSym, idx) => (
-              <div key={idx} className="ring-2 ring-surface rounded-full shadow-2xs">
-                <TokenIcon symbol={tokenSym} className="h-8 w-8 sm:h-9 sm:w-9" />
+          {exposures.length > 0 ? (
+            <>
+              <div className="flex -space-x-2 overflow-hidden items-center py-1">
+                {exposures.map((tokenSym) => (
+                  <div key={tokenSym} className="ring-2 ring-surface rounded-full shadow-2xs" title={tokenSym}>
+                    <TokenIcon symbol={tokenSym} className="h-8 w-8 sm:h-9 sm:w-9" />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <p className="mt-1 text-xs text-secondary font-medium">
-            {exposures.length} collateral markets
-          </p>
+              <p className="mt-1 text-xs text-secondary font-medium">{exposures.join(", ")}</p>
+            </>
+          ) : (
+            <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight">
+              Unavailable
+            </span>
+          )}
         </div>
       </div>
 
@@ -118,7 +114,7 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
           <span>Net APY</span>
           <span
             className="cursor-help opacity-60 hover:opacity-100 transition-opacity"
-            title="Net annualized yield including native vault yield and active Morpho rewards"
+            title="Net annualized yield as reported by the data source; unavailable when not verified"
           >
             ⓘ
           </span>
@@ -129,8 +125,11 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
             <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
               {formatApy(netApy)}
             </span>
+            {hasRewards && (
             <button
               type="button"
+              onFocus={() => setShowRewardsTooltip(true)}
+              onBlur={() => setShowRewardsTooltip(false)}
               onMouseEnter={() => setShowRewardsTooltip(true)}
               onMouseLeave={() => setShowRewardsTooltip(false)}
               className="text-blue-500 hover:text-blue-600 transition-colors focus:outline-none cursor-pointer"
@@ -138,31 +137,33 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
             >
               <SparkleIcon className="h-5 w-5" />
             </button>
+            )}
           </div>
 
-          <p className="mt-1 text-xs text-secondary font-medium flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
-            Rewards Active
-          </p>
+          {vault.metrics.has_rewards === true && (
+            <p className="mt-1 text-xs text-secondary font-medium flex items-center gap-1">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-blue-600" />
+              Rewards reported by Morpho API
+            </p>
+          )}
         </div>
 
         {/* APY Breakdown Tooltip Popover */}
-        {showRewardsTooltip && (
+        {hasRewards && showRewardsTooltip && (
           <div className="absolute right-0 bottom-full mb-3 z-30 w-64 rounded-2xl border border-border bg-surface p-4 shadow-xl text-xs space-y-2 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-border-subtle pb-2 font-semibold text-primary">
               <span className="flex items-center gap-1.5">
                 <MorphoLogo className="h-4 w-4 rounded-full" />
                 Morpho Rewards
               </span>
-              <span className="text-blue-600 font-medium">Active</span>
             </div>
             <div className="flex justify-between text-secondary">
               <span>Base Yield:</span>
               <span className="font-mono text-primary font-medium">{formatApy(nativeApy)}</span>
             </div>
             <div className="flex justify-between text-secondary">
-              <span>Morpho Rewards APR:</span>
-              <span className="font-mono text-blue-600 font-medium">+{formatApy(rewardsApr)}</span>
+              <span>Rewards APR:</span>
+              <span className="font-mono text-blue-600 font-medium">{formatApy(rewardsApr)}</span>
             </div>
             <div className="flex justify-between border-t border-border-subtle pt-2 font-semibold text-primary">
               <span>Net APY:</span>

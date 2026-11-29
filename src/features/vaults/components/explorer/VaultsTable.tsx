@@ -12,6 +12,10 @@ interface VaultsTableProps {
   sortKey: SortKey;
   sortDirection: SortDirection;
   onSort: (key: SortKey) => void;
+  /** Rows link to a detail page only for approved Tezos X vaults. */
+  interactive?: boolean;
+  emptyMessage?: string;
+  caption?: string;
 }
 
 export function VaultsTable({
@@ -22,6 +26,9 @@ export function VaultsTable({
   sortKey,
   sortDirection,
   onSort,
+  interactive = true,
+  emptyMessage = "No vaults match the search query.",
+  caption,
 }: VaultsTableProps) {
   const renderSortIndicator = (key: SortKey) => {
     const isSorted = sortKey === key;
@@ -40,7 +47,8 @@ export function VaultsTable({
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-      <table className="w-full min-w-[840px] border-collapse text-left text-sm">
+      <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+        {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="bg-surface-muted text-xs font-semibold text-secondary">
           <tr>
             {/* Vault */}
@@ -96,6 +104,11 @@ export function VaultsTable({
               </div>
             </th>
 
+            {/* Risk */}
+            <th scope="col" className="px-5 py-4 select-none">
+              <span>Risk</span>
+            </th>
+
             {/* APY */}
             <th
               scope="col"
@@ -112,7 +125,7 @@ export function VaultsTable({
         <tbody>
           {isLoading && (
             <tr>
-              <td colSpan={6} className="px-5 py-12 text-center text-secondary">
+              <td colSpan={7} className="px-5 py-12 text-center text-secondary">
                 <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2" />
                 <p>Loading vault opportunities…</p>
               </td>
@@ -120,7 +133,7 @@ export function VaultsTable({
           )}
           {isError && (
             <tr>
-              <td colSpan={6} className="px-5 py-12 text-center">
+              <td colSpan={7} className="px-5 py-12 text-center">
                 <p className="font-medium text-primary">
                   Vault opportunities are unavailable
                 </p>
@@ -139,8 +152,8 @@ export function VaultsTable({
           )}
           {!isLoading && !isError && vaults.length === 0 && (
             <tr>
-              <td colSpan={6} className="px-5 py-12 text-center text-secondary">
-                No vaults match the search query.
+              <td colSpan={7} className="px-5 py-12 text-center text-secondary">
+                {emptyMessage}
               </td>
             </tr>
           )}
@@ -150,6 +163,7 @@ export function VaultsTable({
               <VaultRow
                 key={`${vault.chain_id}:${vault.vault_address}:${vault.version}`}
                 vault={vault}
+                interactive={interactive}
               />
             ))}
         </tbody>

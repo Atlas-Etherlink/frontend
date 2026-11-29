@@ -6,6 +6,7 @@ import { TokenIcon } from "@/components/ui/TokenIcon";
 import { shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
 import { getCurator } from "../../utils/vault-helpers";
+import { RiskTierBadge } from "../RiskTierBadge";
 import { VaultDetailMetrics } from "./VaultDetailMetrics";
 
 function NetworkIcon({
@@ -71,7 +72,11 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const defaultDescription = `${vaultName} aims to optimize yields by supplying ${assetSymbol} across diversified blue-chip collateral and risk-screened lending markets settled natively on the non-custodial Morpho protocol.`;
+  // Factual summary only; no marketing claims about strategy or collateral quality.
+  const description =
+    vault.version === "v1.1" && vault.chain_id === 42793
+      ? `Morpho Vault V1.1 (MetaMorpho) on Tezos X (Etherlink EVM). Underlying asset: ${assetSymbol}.`
+      : `Morpho Vault ${vault.version.toUpperCase()}. Underlying asset: ${assetSymbol}.`;
 
   return (
     <div className="space-y-4">
@@ -97,7 +102,7 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
           <span>Vaults</span>
         </Link>
         <span className="text-secondary/50 font-normal">/</span>
-        <span className="text-primary font-semibold truncate max-w-xs sm:max-w-md">${vaultName}</span>
+        <span className="text-primary font-semibold truncate max-w-xs sm:max-w-md">{vaultName}</span>
       </nav>
 
       {/* Main Header Container Card */}
@@ -117,8 +122,9 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl tracking-tight text-primary font-normal">
-                ${vaultName}
+                {vaultName}
               </h1>
+              <RiskTierBadge tier={vault.risk_tier} />
               {vault.version === "v2" && (
                 <span className="rounded-full bg-blue-600 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-white shadow-2xs">
                   V2
@@ -137,7 +143,7 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
                   className="hover:text-primary inline-flex items-center gap-1 transition-colors"
                   title="View on block explorer"
                 >
-                  <span>${shortAddress(vault.vault_address)}</span>
+                  <span>{shortAddress(vault.vault_address)}</span>
                   <svg
                     width="11"
                     height="11"
@@ -160,7 +166,8 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
                   className="hover:text-primary transition-colors text-[11px] cursor-pointer"
                   title="Copy address"
                 >
-                  {copied ? "✓" : "📋"}
+                  <span aria-hidden="true">{copied ? "✓" : "📋"}</span>
+                  <span className="sr-only">{copied ? "Address copied" : "Copy address"}</span>
                 </button>
               </div>
 
@@ -168,11 +175,12 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
               <NetworkIcon chainId={vault.chain_id} network={vault.chain_network} />
 
               {/* Curator Badge */}
+              {curator.known && (
               <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 font-medium text-primary border border-border-subtle shadow-2xs">
                 {curator.image ? (
                   <img
                     src={curator.image}
-                    alt={curator.name}
+                    alt=""
                     className="h-3.5 w-3.5 rounded-full object-contain"
                   />
                 ) : (
@@ -182,6 +190,7 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
                 )}
                 <span>{curator.name}</span>
               </div>
+              )}
 
               {/* Asset Badge */}
               <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 font-medium text-primary border border-border-subtle shadow-2xs">
@@ -192,7 +201,7 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
 
             {/* Vault Description */}
             <p className="text-sm sm:text-base text-secondary leading-relaxed pt-1">
-              {defaultDescription}
+              {description}
             </p>
           </div>
         </div>

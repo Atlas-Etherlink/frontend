@@ -3,14 +3,10 @@
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { TokenIcon } from "@/components/ui/TokenIcon";
-import {
-  formatApy,
-  formatNativeAmount,
-  formatPillUsd,
-  shortAddress,
-} from "@/lib/utils/formatters";
+import { formatApy, formatUsdOrUnavailable, shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
 import { getCurator, getVaultExposures } from "../../utils/vault-helpers";
+import { RiskTierBadge } from "../RiskTierBadge";
 
 function SparkleIcon({ className = "w-4 h-4 text-blue-500" }: { className?: string }) {
   return (
@@ -44,21 +40,32 @@ function MorphoLogo({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-export function VaultRow({ vault }: { vault: VaultOpportunity }) {
+export function VaultRow({
+  vault,
+  interactive = true,
+}: {
+  vault: VaultOpportunity;
+  /** Read-only rows (e.g. other chains) have no detail page and are not clickable. */
+  interactive?: boolean;
+}) {
   const router = useRouter();
   const [showTooltip, setShowTooltip] = useState(false);
   const assetSymbol = vault.asset?.symbol ?? "Asset";
   const vaultName = vault.name ?? vault.symbol ?? shortAddress(vault.vault_address);
   const nativeApy = vault.metrics.native_apy;
-  const rewardsApr = vault.metrics.rewards_apr ?? 0.0089;
+  const rewardsApr = vault.metrics.rewards_apr ?? null;
   const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy;
+  const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
   const exposures = getVaultExposures(vault);
   const curator = getCurator(vault);
+  const detailHref = `/vaults/${vault.chain_id}/${vault.vault_address}`;
 
   return (
     <tr
-      onClick={() => router.push(`/vaults/${vault.chain_id}/${vault.vault_address}`)}
-      className="group/row border-b border-border-subtle last:border-b-0 transition-colors hover:bg-surface-muted/70 cursor-pointer"
+      onClick={interactive ? () => router.push(detailHref) : undefined}
+      className={`group/row border-b border-border-subtle last:border-b-0 transition-colors ${
+        interactive ? "hover:bg-surface-muted/70 cursor-pointer" : ""
+      }`}
     >
       {/* Vault */}
       <td className="px-5 py-4">
@@ -75,87 +82,92 @@ export function VaultRow({ vault }: { vault: VaultOpportunity }) {
 
       {/* Deposits (TVL) */}
       <td className="px-5 py-4">
-        <div className="flex flex-col">
-          <span className="font-medium text-primary tabular-nums">
-            {formatNativeAmount(vault.metrics.tvl_usd, assetSymbol)}
-          </span>
-          <span className="mt-0.5 inline-block w-fit rounded-md bg-surface-muted px-2 py-0.5 text-[11px] text-secondary border border-border-subtle tabular-nums font-mono">
-            {formatPillUsd(vault.metrics.tvl_usd)}
-          </span>
-        </div>
+        <span className="font-medium text-primary tabular-nums">{formatUsdOrUnavailable(vault.metrics.tvl_usd)}</span>
       </td>
 
       {/* Liquidity */}
       <td className="px-5 py-4">
-        <div className="flex flex-col">
-          <span className="font-medium text-primary tabular-nums">
-            {formatNativeAmount(vault.metrics.liquidity_usd, assetSymbol)}
-          </span>
-          <span className="mt-0.5 inline-block w-fit rounded-md bg-surface-muted px-2 py-0.5 text-[11px] text-secondary border border-border-subtle tabular-nums font-mono">
-            {formatPillUsd(vault.metrics.liquidity_usd)}
-          </span>
-        </div>
+        <span className="font-medium text-primary tabular-nums">
+          {formatUsdOrUnavailable(vault.metrics.liquidity_usd)}
+        </span>
       </td>
 
       {/* Exposure */}
       <td className="px-5 py-4">
-        <div className="flex -space-x-1.5 overflow-hidden items-center">
-          {exposures.map((tokenSym, idx) => (
-            <div key={idx} className="ring-2 ring-surface rounded-full shadow-2xs">
-              <TokenIcon symbol={tokenSym} />
-            </div>
-          ))}
-        </div>
+        {exposures.length > 0 ? (
+          <div className="flex -space-x-1.5 overflow-hidden items-center">
+            {exposures.map((tokenSym) => (
+              <div key={tokenSym} className="ring-2 ring-surface rounded-full shadow-2xs" title={tokenSym}>
+                <TokenIcon symbol={tokenSym} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <span className="text-secondary">Unavailable</span>
+        )}
       </td>
 
       {/* Curator */}
       <td className="px-5 py-4">
-        <div className="flex items-center gap-2">
-          {curator.image ? (
-            <img
-              src={curator.image}
-              alt={curator.name}
-              className="h-5 w-5 rounded-full object-contain shadow-2xs"
-            />
-          ) : (
-            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[10px] font-bold text-secondary border border-border">
-              <span>{curator.name.charAt(0)}</span>
-            </div>
-          )}
-          <span className="font-medium text-primary whitespace-nowrap">{curator.name}</span>
-        </div>
+        {curator.known ? (
+          <div className="flex items-center gap-2">
+            {curator.image ? (
+              <img
+                src={curator.image}
+                alt=""
+                className="h-5 w-5 rounded-full object-contain shadow-2xs"
+              />
+            ) : (
+              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[10px] font-bold text-secondary border border-border">
+                <span aria-hidden="true">{curator.name.charAt(0)}</span>
+              </div>
+            )}
+            <span className="font-medium text-primary whitespace-nowrap">{curator.name}</span>
+          </div>
+        ) : (
+          <span className="text-secondary">Unavailable</span>
+        )}
+      </td>
+
+      {/* Risk */}
+      <td className="px-5 py-4">
+        <RiskTierBadge tier={vault.risk_tier} />
       </td>
 
       {/* APY */}
       <td className="px-5 py-4 text-right">
         <div className="relative inline-flex items-center justify-end gap-1.5 font-semibold text-primary tabular-nums">
           <span>{formatApy(netApy)}</span>
-          <button
-            type="button"
-            onMouseEnter={() => setShowTooltip(true)}
-            onMouseLeave={() => setShowTooltip(false)}
-            className="text-blue-500 hover:text-blue-600 transition-colors focus:outline-none cursor-pointer"
-            aria-label="Rewards details"
-          >
-            <SparkleIcon className="h-4 w-4" />
-          </button>
+          {hasRewards && (
+            <button
+              type="button"
+              onClick={(event) => event.stopPropagation()}
+              onMouseEnter={() => setShowTooltip(true)}
+              onMouseLeave={() => setShowTooltip(false)}
+              onFocus={() => setShowTooltip(true)}
+              onBlur={() => setShowTooltip(false)}
+              className="text-blue-500 hover:text-blue-600 transition-colors focus:outline-none cursor-pointer"
+              aria-label="Rewards details"
+            >
+              <SparkleIcon className="h-4 w-4" />
+            </button>
+          )}
 
-          {showTooltip && (
+          {hasRewards && showTooltip && (
             <div className="absolute right-0 bottom-full mb-2 z-30 w-56 rounded-xl border border-border bg-surface p-3 shadow-xl text-xs space-y-1.5 text-left animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-center justify-between border-b border-border-subtle pb-1.5 font-semibold text-primary">
                 <span className="flex items-center gap-1.5">
                   <MorphoLogo className="h-4 w-4 rounded-full" />
                   Morpho Rewards
                 </span>
-                <span className="text-blue-600">Active</span>
               </div>
               <div className="flex justify-between text-secondary">
                 <span>Base Yield:</span>
                 <span className="font-mono text-primary">{formatApy(nativeApy)}</span>
               </div>
               <div className="flex justify-between text-secondary">
-                <span>Morpho Rewards APR:</span>
-                <span className="font-mono text-blue-600 font-medium">+{formatApy(rewardsApr)}</span>
+                <span>Rewards APR:</span>
+                <span className="font-mono text-blue-600 font-medium">{formatApy(rewardsApr)}</span>
               </div>
               <div className="flex justify-between border-t border-border-subtle pt-1.5 font-semibold text-primary">
                 <span>Net APY:</span>

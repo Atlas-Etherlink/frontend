@@ -26,6 +26,15 @@ export function formatPillUsd(value: number | null | undefined): string {
 }
 
 /**
+ * Like formatPillUsd, but a missing value reads "Unavailable" instead of "$0.00",
+ * so absent data is never shown as zero.
+ */
+export function formatUsdOrUnavailable(value: number | null | undefined): string {
+  if (value === null || value === undefined || isNaN(value)) return "Unavailable";
+  return formatPillUsd(value);
+}
+
+/**
  * Formats a standard currency value in USD with fixed decimals.
  */
 export function formatCurrency(

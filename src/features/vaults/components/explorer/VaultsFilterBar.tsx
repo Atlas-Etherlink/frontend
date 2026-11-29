@@ -4,6 +4,7 @@ import React from "react";
 
 interface VaultsFilterBarProps {
   title?: string;
+  headingId?: string;
   query: string;
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
@@ -12,6 +13,7 @@ interface VaultsFilterBarProps {
 
 export function VaultsFilterBar({
   title = "Vaults",
+  headingId = "markets-heading",
   query,
   isSearchOpen,
   setIsSearchOpen,
@@ -19,9 +21,9 @@ export function VaultsFilterBar({
 }: VaultsFilterBarProps) {
   return (
     <div className="flex items-center justify-between px-2 py-3">
-      <h1 id="markets-heading" className="font-serif text-3xl tracking-tight text-primary">
+      <h2 id={headingId} className="font-serif text-3xl tracking-tight text-primary">
         {title}
-      </h1>
+      </h2>
 
       <div className="relative flex items-center justify-end">
         {!isSearchOpen ? (
