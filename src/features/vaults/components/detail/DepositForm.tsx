@@ -2,35 +2,16 @@
 
 import React, { useId } from "react";
 import { formatUnits } from "viem";
-import { explorerTxUrl } from "@/lib/chain-config/explorer";
 import { formatTokenAmount } from "@/lib/utils/onchain-format";
-import { ACKNOWLEDGEMENT_POINTS, AMOUNT_REASON_TEXT, type DepositProgress } from "@/lib/vault-actions";
+import { ACKNOWLEDGEMENT_POINTS, AMOUNT_REASON_TEXT } from "@/lib/vault-actions";
 import { useDepositFlow } from "../../hooks/useDepositFlow";
 import type { VaultOpportunity } from "../../types";
+import { ContextError, primaryButton, progressLabel, TxLink, WalletGate } from "./TxParts";
 
 export type DepositFlow = ReturnType<typeof useDepositFlow>;
 
 const exact = (amount: bigint, decimals: number, symbol: string) =>
   formatTokenAmount(amount, decimals, symbol, { compact: false });
-
-function progressLabel(progress: DepositProgress): string {
-  if (progress.phase === "simulating") return "Checking the transaction…";
-  if (progress.step === "approve") return progress.phase === "signing" ? "Confirm the approval in your wallet…" : "Approving…";
-  return progress.phase === "signing" ? "Confirm the deposit in your wallet…" : "Depositing…";
-}
-
-const primaryButton =
-  "w-full rounded-full bg-primary px-5 py-2.5 font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer";
-
-function TxLink({ chainId, hash, label }: { chainId: number; hash: string; label: string }) {
-  const url = explorerTxUrl(chainId, hash);
-  if (!url) return null;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">
-      {label}
-    </a>
-  );
-}
 
 export function DepositForm({ vault }: { vault: VaultOpportunity }) {
   const flow = useDepositFlow(vault);
@@ -42,45 +23,12 @@ export function DepositFormView({ flow, chainId }: { flow: DepositFlow; chainId:
   const inputId = useId();
   const ackId = useId();
 
-  if (!flow.ready) return <p className="text-sm text-secondary">Loading wallet…</p>;
-
-  if (!flow.authenticated || !flow.account) {
-    return (
-      <button type="button" onClick={() => flow.login()} className={primaryButton}>
-        Connect wallet to deposit
-      </button>
-    );
-  }
-
-  if (flow.wrongNetwork) {
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-secondary">Your wallet is on another network. Deposits run on Tezos X mainnet.</p>
-        <button type="button" onClick={() => void flow.switchNetwork()} className={primaryButton}>
-          Switch to Tezos X mainnet
-        </button>
-      </div>
-    );
-  }
+  const gate = <WalletGate flow={flow} action="deposit" />;
+  if (!flow.ready || !flow.authenticated || !flow.account || flow.wrongNetwork) return gate;
 
   if (flow.context.isPending) return <p className="text-sm text-secondary">Reading your balance…</p>;
-
   if (flow.context.isError || !flow.context.data) {
-    const mismatch = flow.context.error?.name === "AssetMismatchError";
-    return (
-      <div role="alert" className="space-y-3 text-sm text-secondary">
-        <p>
-          {mismatch
-            ? "This vault's on-chain asset doesn't match the Atlas registry. Deposits are blocked for safety."
-            : "Couldn't read your balance from Tezos X. Nothing was sent."}
-        </p>
-        {!mismatch && (
-          <button type="button" onClick={() => void flow.context.refetch()} className="font-semibold text-primary underline">
-            Retry
-          </button>
-        )}
-      </div>
-    );
+    return <ContextError error={flow.context.error} onRetry={() => void flow.context.refetch()} />;
   }
 
   const ctx = flow.context.data;
@@ -174,19 +122,19 @@ export function DepositFormView({ flow, chainId }: { flow: DepositFlow; chainId:
       <div aria-live="polite" className="text-sm">
         {flow.status.kind === "running" && flow.status.progress.hash && (
           <p className="text-secondary">
-            Waiting for confirmation. <TxLink chainId={chainId} hash={flow.status.progress.hash} label="View transaction" />
+            Waiting for confirmation. <TxLink chainId={chainId} hash={flow.status.progress.hash} />
           </p>
         )}
         {flow.status.kind === "success" && (
           <p className="text-emerald-800">
             Deposit confirmed: {exact(flow.status.amount, decimals, symbol)}.{" "}
-            <TxLink chainId={chainId} hash={flow.status.hash} label="View transaction" />
+            <TxLink chainId={chainId} hash={flow.status.hash} />
           </p>
         )}
         {flow.status.kind === "error" && (
           <p role="alert" className="text-red-700">
             {flow.status.error.message}{" "}
-            {flow.status.error.hash && <TxLink chainId={chainId} hash={flow.status.error.hash} label="View transaction" />}
+            {flow.status.error.hash && <TxLink chainId={chainId} hash={flow.status.error.hash} />}
           </p>
         )}
       </div>

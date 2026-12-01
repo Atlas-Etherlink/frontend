@@ -2,7 +2,9 @@
  * Runs the real deposit flow against an anvil fork of Tezos X mainnet. Skipped unless FORK_RPC_URL is set:
  *
  *   anvil --fork-url https://node.mainnet.etherlink.com --port 8545
- *   FORK_RPC_URL=http://127.0.0.1:8545 npx vitest run src/lib/vault-actions/deposit.fork.test.ts
+ *   FORK_RPC_URL=http://127.0.0.1:8545 pnpm test:fork
+ *
+ * Fork files share a funding account, so they run one at a time (--no-file-parallelism).
  *
  * Funds the test account by impersonating the Morpho core, which holds USDC market liquidity on the fork only.
  */

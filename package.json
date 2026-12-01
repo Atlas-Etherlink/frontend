@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:fork": "vitest run --no-file-parallelism fork.test",
     "test:e2e": "playwright test"
   },
   "dependencies": {

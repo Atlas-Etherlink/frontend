@@ -9,3 +9,5 @@ export * from "./acknowledgement";
 export * from "./amount";
 export * from "./deposit";
 export * from "./errors";
+export * from "./tx";
+export * from "./withdraw";

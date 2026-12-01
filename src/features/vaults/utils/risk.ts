@@ -36,3 +36,8 @@ export function riskTierLabel(tier: RiskTier | undefined): string {
 export function canDeposit(vault: VaultOpportunity): boolean {
   return vault.depositable_from_tezos_x === true && (vault.feature_flags ?? []).includes("deposit");
 }
+
+/** A withdraw control may only render when the approved registry enables it. */
+export function canWithdraw(vault: VaultOpportunity): boolean {
+  return vault.depositable_from_tezos_x === true && (vault.feature_flags ?? []).includes("withdraw");
+}
