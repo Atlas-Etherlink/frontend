@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { TokenIcon } from "@/components/ui/TokenIcon";
 import { formatApy, formatUsdOrUnavailable, shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
-import { getCurator, getVaultExposures } from "../../utils/vault-helpers";
+import { formatUpdatedAgo, getCurator, getFreshness, getVaultExposures } from "../../utils/vault-helpers";
 import { RiskTierBadge } from "../RiskTierBadge";
 
 function SparkleIcon({ className = "w-4 h-4 text-blue-500" }: { className?: string }) {
@@ -58,6 +59,8 @@ export function VaultRow({
   const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
   const exposures = getVaultExposures(vault);
   const curator = getCurator(vault);
+  const freshness = getFreshness(vault.fetched_at);
+  const updatedAgo = formatUpdatedAgo(vault.fetched_at);
   const detailHref = `/vaults/${vault.chain_id}/${vault.vault_address}`;
 
   return (
@@ -71,7 +74,17 @@ export function VaultRow({
       <td className="px-5 py-4">
         <div className="flex items-center gap-2.5">
           <TokenIcon symbol={assetSymbol} vaultName={vaultName} />
-          <span className="font-semibold text-primary">{vaultName}</span>
+          {interactive ? (
+            <Link
+              href={detailHref}
+              onClick={(event) => event.stopPropagation()}
+              className="rounded font-semibold text-primary hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {vaultName}
+            </Link>
+          ) : (
+            <span className="font-semibold text-primary">{vaultName}</span>
+          )}
           {vault.version === "v2" && (
             <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
               V2
@@ -137,11 +150,21 @@ export function VaultRow({
       {/* APY */}
       <td className="px-5 py-4 text-right">
         <div className="relative inline-flex items-center justify-end gap-1.5 font-semibold text-primary tabular-nums">
-          <span>{formatApy(netApy)}</span>
+          <span>
+            <span className="sr-only">Net APY: </span>
+            {formatApy(netApy)}
+          </span>
           {hasRewards && (
             <button
               type="button"
-              onClick={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setShowTooltip((open) => !open);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setShowTooltip(false);
+              }}
+              aria-expanded={showTooltip}
               onMouseEnter={() => setShowTooltip(true)}
               onMouseLeave={() => setShowTooltip(false)}
               onFocus={() => setShowTooltip(true)}
@@ -175,6 +198,16 @@ export function VaultRow({
               </div>
             </div>
           )}
+        </div>
+        <div className="mt-1 text-[11px] font-normal text-secondary">
+          Base {formatApy(nativeApy)}
+          {hasRewards && <> · Rewards {formatApy(rewardsApr)}</>}
+        </div>
+        <div className="text-[11px] font-normal text-secondary">
+          {freshness === "stale" && (
+            <span className="mr-1 rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">Stale</span>
+          )}
+          Updated {updatedAgo}
         </div>
       </td>
     </tr>

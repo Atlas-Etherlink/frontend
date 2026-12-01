@@ -53,3 +53,29 @@ export function getCurator(vault: VaultOpportunity): {
   }
   return { name: "Unavailable", known: false };
 }
+
+/** Catalog data older than this is flagged as stale. */
+export const STALE_AFTER_MS = 15 * 60 * 1000;
+
+export type Freshness = "fresh" | "stale" | "unknown";
+
+/** Classifies `fetched_at`. A missing or unparseable timestamp is "unknown", never "fresh". */
+export function getFreshness(fetchedAt: string | null | undefined, now: number = Date.now()): Freshness {
+  if (!fetchedAt) return "unknown";
+  const t = Date.parse(fetchedAt);
+  if (Number.isNaN(t)) return "unknown";
+  return now - t > STALE_AFTER_MS ? "stale" : "fresh";
+}
+
+/** "5m ago" style label, or "Unavailable" when the timestamp is missing or invalid. */
+export function formatUpdatedAgo(fetchedAt: string | null | undefined, now: number = Date.now()): string {
+  if (!fetchedAt) return "Unavailable";
+  const t = Date.parse(fetchedAt);
+  if (Number.isNaN(t)) return "Unavailable";
+  const mins = Math.max(0, Math.floor((now - t) / 60_000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
