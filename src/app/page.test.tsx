@@ -97,6 +97,6 @@ describe("Home Page", () => {
     expect(within(crossChain).getByText("5.1%")).toBeInTheDocument();
     expect(within(crossChain).getByText(/Not depositable from Tezos X/)).toBeInTheDocument();
     expect(within(crossChain).getByText("Not reviewed")).toBeInTheDocument();
-    expect(within(crossChain).queryByRole("button", { name: /deposit/i })).not.toBeInTheDocument();
+    expect(within(crossChain).queryByRole("button", { name: /^deposit\b/i })).not.toBeInTheDocument();
   });
 });

@@ -18,6 +18,8 @@ interface VaultsTableProps {
   caption?: string;
 }
 
+const COLUMN_COUNT = 7;
+
 export function VaultsTable({
   vaults,
   isLoading,
@@ -30,18 +32,32 @@ export function VaultsTable({
   emptyMessage = "No vaults match the search query.",
   caption,
 }: VaultsTableProps) {
-  const renderSortIndicator = (key: SortKey) => {
+  const sortableTh = (key: SortKey, label: string, align: "left" | "right" = "left") => {
     const isSorted = sortKey === key;
     return (
-      <span
-        className={`ml-1 inline-block transition-opacity ${
-          isSorted
-            ? "opacity-100 font-bold text-primary"
-            : "opacity-0 group-hover/th:opacity-100 text-secondary"
-        }`}
+      <th
+        scope="col"
+        aria-sort={isSorted ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+        className={`px-5 py-4 ${align === "right" ? "text-right" : ""}`}
       >
-        {isSorted ? (sortDirection === "asc" ? "↑" : "↓") : "↑"}
-      </span>
+        <button
+          type="button"
+          onClick={() => onSort(key)}
+          className={`group/th inline-flex items-center gap-1 rounded font-semibold transition-colors hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+            align === "right" ? "justify-end" : ""
+          }`}
+        >
+          <span>{label}</span>
+          <span
+            aria-hidden="true"
+            className={`transition-opacity ${
+              isSorted ? "opacity-100 font-bold text-primary" : "opacity-0 group-hover/th:opacity-100 group-focus-visible/th:opacity-100 text-secondary"
+            }`}
+          >
+            {isSorted && sortDirection === "desc" ? "↓" : "↑"}
+          </span>
+        </button>
+      </th>
     );
   };
 
@@ -51,81 +67,23 @@ export function VaultsTable({
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="bg-surface-muted text-xs font-semibold text-secondary">
           <tr>
-            {/* Vault */}
-            <th
-              scope="col"
-              className="group/th px-5 py-4 cursor-pointer select-none hover:text-primary transition-colors"
-              onClick={() => onSort("vault")}
-            >
-              <div className="flex items-center gap-1">
-                <span>Vault</span>
-                {renderSortIndicator("vault")}
-              </div>
+            {sortableTh("vault", "Vault")}
+            {sortableTh("deposits", "Deposits")}
+            {sortableTh("liquidity", "Liquidity")}
+            <th scope="col" className="px-5 py-4">
+              Exposure
             </th>
-
-            {/* Deposits (TVL) */}
-            <th
-              scope="col"
-              className="group/th px-5 py-4 cursor-pointer select-none hover:text-primary transition-colors"
-              onClick={() => onSort("deposits")}
-            >
-              <div className="flex items-center gap-1">
-                <span>Deposits</span>
-                {renderSortIndicator("deposits")}
-              </div>
+            {sortableTh("curator", "Curator")}
+            <th scope="col" className="px-5 py-4">
+              Risk
             </th>
-
-            {/* Liquidity */}
-            <th
-              scope="col"
-              className="group/th px-5 py-4 cursor-pointer select-none hover:text-primary transition-colors"
-              onClick={() => onSort("liquidity")}
-            >
-              <div className="flex items-center gap-1">
-                <span>Liquidity</span>
-                {renderSortIndicator("liquidity")}
-              </div>
-            </th>
-
-            {/* Exposure */}
-            <th scope="col" className="px-5 py-4 select-none">
-              <span>Exposure</span>
-            </th>
-
-            {/* Curator */}
-            <th
-              scope="col"
-              className="group/th px-5 py-4 cursor-pointer select-none hover:text-primary transition-colors"
-              onClick={() => onSort("curator")}
-            >
-              <div className="flex items-center gap-1">
-                <span>Curator</span>
-                {renderSortIndicator("curator")}
-              </div>
-            </th>
-
-            {/* Risk */}
-            <th scope="col" className="px-5 py-4 select-none">
-              <span>Risk</span>
-            </th>
-
-            {/* APY */}
-            <th
-              scope="col"
-              className="group/th px-5 py-4 text-right cursor-pointer select-none hover:text-primary transition-colors"
-              onClick={() => onSort("apy")}
-            >
-              <div className="flex items-center justify-end gap-1">
-                <span>APY</span>
-                {renderSortIndicator("apy")}
-              </div>
-            </th>
+            {sortableTh("apy", "APY", "right")}
           </tr>
         </thead>
-        <tbody>
+        <tbody aria-live="polite" aria-busy={isLoading}>
           {isLoading && (
             <tr>
-              <td colSpan={7} className="px-5 py-12 text-center text-secondary">
+              <td colSpan={COLUMN_COUNT} className="px-5 py-12 text-center text-secondary">
                 <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2" />
                 <p>Loading vault opportunities…</p>
               </td>
@@ -133,7 +91,7 @@ export function VaultsTable({
           )}
           {isError && (
             <tr>
-              <td colSpan={7} className="px-5 py-12 text-center">
+              <td colSpan={COLUMN_COUNT} className="px-5 py-12 text-center">
                 <p className="font-medium text-primary">
                   Vault opportunities are unavailable
                 </p>
@@ -152,7 +110,7 @@ export function VaultsTable({
           )}
           {!isLoading && !isError && vaults.length === 0 && (
             <tr>
-              <td colSpan={7} className="px-5 py-12 text-center text-secondary">
+              <td colSpan={COLUMN_COUNT} className="px-5 py-12 text-center text-secondary">
                 {emptyMessage}
               </td>
             </tr>

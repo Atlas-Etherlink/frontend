@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { SortDirection, SortKey, VaultOpportunity } from "../types";
+import type { RiskTier, SortDirection, SortKey, VaultOpportunity } from "../types";
 import { getCurator } from "../utils/vault-helpers";
 
 export const ITEMS_PER_PAGE = 5;
@@ -12,6 +12,22 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
   const [sortKey, setSortKey] = useState<SortKey>("apy");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [currentPage, setCurrentPage] = useState(1);
+  const [assetFilter, setAssetFilterState] = useState<string>("");
+  const [riskFilter, setRiskFilterState] = useState<RiskTier | "">("");
+
+  const setAssetFilter = (value: string) => {
+    setAssetFilterState(value);
+    setCurrentPage(1);
+  };
+  const setRiskFilter = (value: RiskTier | "") => {
+    setRiskFilterState(value);
+    setCurrentPage(1);
+  };
+
+  const assetOptions = useMemo(
+    () => Array.from(new Set(vaults.map((v) => v.asset?.symbol).filter((s): s is string => !!s))).sort(),
+    [vaults],
+  );
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -30,6 +46,8 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
   const filteredVaults = useMemo(() => {
     const lowerQuery = query.trim().toLowerCase();
     return vaults.filter((vault) => {
+      if (assetFilter && vault.asset?.symbol !== assetFilter) return false;
+      if (riskFilter && vault.risk_tier !== riskFilter) return false;
       const searchable = [
         vault.name,
         vault.symbol,
@@ -43,38 +61,35 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
         .toLowerCase();
       return !lowerQuery || searchable.includes(lowerQuery);
     });
-  }, [query, vaults]);
+  }, [query, vaults, assetFilter, riskFilter]);
 
   const sortedVaults = useMemo(() => {
-    return [...filteredVaults].sort((a, b) => {
-      let valA: string | number = 0;
-      let valB: string | number = 0;
-
+    const dir = sortDirection === "asc" ? 1 : -1;
+    const value = (v: VaultOpportunity): string | number | null => {
       switch (sortKey) {
         case "vault":
-          valA = (a.name ?? a.symbol ?? a.vault_address).toLowerCase();
-          valB = (b.name ?? b.symbol ?? b.vault_address).toLowerCase();
-          break;
+          return (v.name ?? v.symbol ?? v.vault_address).toLowerCase();
         case "deposits":
-          valA = a.metrics.tvl_usd ?? -1;
-          valB = b.metrics.tvl_usd ?? -1;
-          break;
+          return v.metrics.tvl_usd ?? null;
         case "liquidity":
-          valA = a.metrics.liquidity_usd ?? -1;
-          valB = b.metrics.liquidity_usd ?? -1;
-          break;
-        case "curator":
-          valA = getCurator(a).name.toLowerCase();
-          valB = getCurator(b).name.toLowerCase();
-          break;
+          return v.metrics.liquidity_usd ?? null;
+        case "curator": {
+          const c = getCurator(v);
+          return c.known ? c.name.toLowerCase() : null;
+        }
         case "apy":
-          valA = a.metrics.net_apy ?? a.metrics.native_apy ?? -1;
-          valB = b.metrics.net_apy ?? b.metrics.native_apy ?? -1;
-          break;
+          return v.metrics.net_apy ?? v.metrics.native_apy ?? null;
       }
-
-      if (valA < valB) return sortDirection === "asc" ? -1 : 1;
-      if (valA > valB) return sortDirection === "asc" ? 1 : -1;
+    };
+    return [...filteredVaults].sort((a, b) => {
+      const valA = value(a);
+      const valB = value(b);
+      // Unavailable values always sort last, in either direction.
+      if (valA === null && valB === null) return 0;
+      if (valA === null) return 1;
+      if (valB === null) return -1;
+      if (valA < valB) return -dir;
+      if (valA > valB) return dir;
       return 0;
     });
   }, [filteredVaults, sortKey, sortDirection]);
@@ -95,6 +110,11 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
     setCurrentPage,
     handleSort,
     handleSearchChange,
+    assetFilter,
+    setAssetFilter,
+    riskFilter,
+    setRiskFilter,
+    assetOptions,
     sortedVaults,
     paginatedVaults,
     totalPages,

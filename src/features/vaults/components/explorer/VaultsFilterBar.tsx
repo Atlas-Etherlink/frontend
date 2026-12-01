@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import type { RiskTier } from "../../types";
 
 interface VaultsFilterBarProps {
   title?: string;
@@ -9,7 +10,15 @@ interface VaultsFilterBarProps {
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
   onSearchChange: (query: string) => void;
+  assetOptions?: string[];
+  assetFilter?: string;
+  onAssetChange?: (asset: string) => void;
+  riskFilter?: RiskTier | "";
+  onRiskChange?: ((risk: RiskTier | "") => void) | undefined;
 }
+
+const selectClass =
+  "h-10 rounded-full border border-border bg-surface-muted px-3 text-sm text-primary focus:outline-none focus:ring-2 focus:ring-accent cursor-pointer";
 
 export function VaultsFilterBar({
   title = "Vaults",
@@ -18,6 +27,11 @@ export function VaultsFilterBar({
   isSearchOpen,
   setIsSearchOpen,
   onSearchChange,
+  assetOptions = [],
+  assetFilter = "",
+  onAssetChange,
+  riskFilter = "",
+  onRiskChange,
 }: VaultsFilterBarProps) {
   return (
     <div className="flex items-center justify-between px-2 py-3">
@@ -25,7 +39,35 @@ export function VaultsFilterBar({
         {title}
       </h2>
 
-      <div className="relative flex items-center justify-end">
+      <div className="relative flex items-center justify-end gap-2">
+        {onAssetChange && assetOptions.length > 0 && (
+          <select
+            aria-label="Filter by asset"
+            value={assetFilter}
+            onChange={(event) => onAssetChange(event.target.value)}
+            className={selectClass}
+          >
+            <option value="">All assets</option>
+            {assetOptions.map((symbol) => (
+              <option key={symbol} value={symbol}>
+                {symbol}
+              </option>
+            ))}
+          </select>
+        )}
+        {onRiskChange && (
+          <select
+            aria-label="Filter by risk tier"
+            value={riskFilter}
+            onChange={(event) => onRiskChange(event.target.value as RiskTier | "")}
+            className={selectClass}
+          >
+            <option value="">All risk tiers</option>
+            <option value="standard">Standard</option>
+            <option value="elevated">Elevated</option>
+            <option value="high">High</option>
+          </select>
+        )}
         {!isSearchOpen ? (
           <button
             type="button"

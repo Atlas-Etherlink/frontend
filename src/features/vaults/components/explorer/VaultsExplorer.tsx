@@ -45,6 +45,11 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
     setCurrentPage,
     handleSort,
     handleSearchChange,
+    assetFilter,
+    setAssetFilter,
+    riskFilter,
+    setRiskFilter,
+    assetOptions,
     sortedVaults,
     paginatedVaults,
     totalPages,
@@ -62,7 +67,21 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         isSearchOpen={isSearchOpen}
         setIsSearchOpen={setIsSearchOpen}
         onSearchChange={handleSearchChange}
+        assetOptions={assetOptions}
+        assetFilter={assetFilter}
+        onAssetChange={setAssetFilter}
+        riskFilter={riskFilter}
+        onRiskChange={isCrossChain ? undefined : setRiskFilter}
       />
+
+      {vaultsQuery.isError && vaultsQuery.data && (
+        <p role="alert" className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Could not refresh the catalog. Showing the last loaded data, which may be out of date.{" "}
+          <button type="button" onClick={() => vaultsQuery.refetch()} className="font-semibold underline cursor-pointer">
+            Retry
+          </button>
+        </p>
+      )}
 
       {isCrossChain && (
         <p
@@ -77,7 +96,7 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
       <VaultsTable
         vaults={paginatedVaults}
         isLoading={vaultsQuery.isLoading}
-        isError={vaultsQuery.isError}
+        isError={vaultsQuery.isError && !vaultsQuery.data}
         onRetry={() => vaultsQuery.refetch()}
         sortKey={sortKey}
         sortDirection={sortDirection}
@@ -85,7 +104,7 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         interactive={!isCrossChain}
         caption={isCrossChain ? "Read-only opportunities on other chains" : "Approved Tezos X vaults"}
         emptyMessage={
-          query ? "No vaults match the search query." : isCrossChain ? "No cross-chain opportunities." : "No approved vaults yet."
+          query || assetFilter || riskFilter ? "No vaults match the current search and filters." : isCrossChain ? "No cross-chain opportunities." : "No approved vaults yet."
         }
       />
 
