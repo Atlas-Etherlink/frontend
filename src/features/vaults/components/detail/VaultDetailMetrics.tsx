@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { TokenIcon } from "@/components/ui/TokenIcon";
 import { formatApy, formatUsdOrUnavailable } from "@/lib/utils/formatters";
+import type { VaultOnchainState } from "@/lib/morpho-data/vault-onchain";
+import { formatTokenAmount } from "@/lib/utils/onchain-format";
 import type { VaultOpportunity } from "../../types";
 import { getVaultExposures } from "../../utils/vault-helpers";
 
@@ -40,16 +42,24 @@ function MorphoLogo({ className = "w-4 h-4" }: { className?: string }) {
 
 interface VaultDetailMetricsProps {
   vault: VaultOpportunity;
+  /** On-chain state takes precedence for size and liquidity; the backend values are used otherwise. */
+  onchain?: VaultOnchainState | undefined;
 }
 
-export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
+export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) {
   const [showRewardsTooltip, setShowRewardsTooltip] = useState(false);
 
   const nativeApy = vault.metrics.native_apy;
   const rewardsApr = vault.metrics.rewards_apr ?? null;
   const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
   const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy;
-  const exposures = getVaultExposures(vault);
+  const onchainExposures = onchain?.markets
+    .filter((m) => !m.isIdle && m.vaultAssets > 0n && m.collateral?.symbol)
+    .map((m) => m.collateral!.symbol as string);
+  const exposures = onchainExposures && onchainExposures.length > 0 ? onchainExposures : getVaultExposures(vault);
+  const tokenAmount = (v: bigint) => formatTokenAmount(v, onchain!.asset.decimals, onchain!.asset.symbol);
+  const deposits = onchain ? tokenAmount(onchain.totalAssets) : formatUsdOrUnavailable(vault.metrics.tvl_usd);
+  const liquidity = onchain ? tokenAmount(onchain.liquidAssets) : formatUsdOrUnavailable(vault.metrics.liquidity_usd);
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-border-subtle">
@@ -60,7 +70,7 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
         </span>
         <div className="mt-2">
           <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
-            {formatUsdOrUnavailable(vault.metrics.tvl_usd)}
+            {deposits}
           </span>
         </div>
       </div>
@@ -68,17 +78,17 @@ export function VaultDetailMetrics({ vault }: VaultDetailMetricsProps) {
       {/* Column 2: Liquidity */}
       <div className="lg:px-6 flex flex-col justify-between">
         <div className="flex items-center gap-1 text-xs sm:text-sm font-medium text-secondary">
-          <span>Liquidity</span>
+          <span>Withdrawable now</span>
           <span
             className="cursor-help opacity-60 hover:opacity-100 transition-opacity"
-            title="Available liquidity that can be withdrawn or borrowed immediately from the vault"
+            title="Assets that can be withdrawn from the vault right now"
           >
             ⓘ
           </span>
         </div>
         <div className="mt-2">
           <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
-            {formatUsdOrUnavailable(vault.metrics.liquidity_usd)}
+            {liquidity}
           </span>
         </div>
       </div>

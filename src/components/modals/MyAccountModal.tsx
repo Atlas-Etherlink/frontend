@@ -243,7 +243,7 @@ export function MyAccountModal({
           <div className="mt-5 flex items-center justify-between rounded-full bg-canvas p-1 text-xs font-medium border border-border-subtle">
             <button
               onClick={() => setActiveTab("positions")}
-              className={`flex-1 rounded-full py-2 transition-all inline-flex items-center justify-center gap-1.5 ${
+              className={`flex-1 rounded-full py-2 transition inline-flex items-center justify-center gap-1.5 ${
                 activeTab === "positions"
                   ? "bg-white text-primary shadow-xs font-semibold"
                   : "text-secondary hover:text-primary"
@@ -273,7 +273,7 @@ export function MyAccountModal({
             </button>
             <button
               onClick={() => setActiveTab("collaterals")}
-              className={`flex-1 rounded-full py-2 transition-all inline-flex items-center justify-center gap-1.5 ${
+              className={`flex-1 rounded-full py-2 transition inline-flex items-center justify-center gap-1.5 ${
                 activeTab === "collaterals"
                   ? "bg-white text-primary shadow-xs font-semibold"
                   : "text-secondary hover:text-primary"
@@ -298,7 +298,7 @@ export function MyAccountModal({
             </button>
             <button
               onClick={() => setActiveTab("activity")}
-              className={`flex-1 rounded-full py-2 transition-all inline-flex items-center justify-center gap-1.5 ${
+              className={`flex-1 rounded-full py-2 transition inline-flex items-center justify-center gap-1.5 ${
                 activeTab === "activity"
                   ? "bg-white text-primary shadow-xs font-semibold"
                   : "text-secondary hover:text-primary"

@@ -11,7 +11,7 @@ export function Card({
   children,
   ...props
 }: CardProps) {
-  const baseStyles = "rounded-3xl border border-border transition-all";
+  const baseStyles = "rounded-3xl border border-border transition";
 
   const variants = {
     default: "bg-surface shadow-pill",

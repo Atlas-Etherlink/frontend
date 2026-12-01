@@ -17,7 +17,7 @@ export function NavLinks() {
     >
       <Link
         href="/"
-        className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+        className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition ${
           isMarkets
             ? "bg-surface text-primary shadow-pill"
             : "text-secondary hover:text-primary"
@@ -43,7 +43,7 @@ export function NavLinks() {
 
       <Link
         href="/portfolio"
-        className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+        className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition ${
           isPortfolio
             ? "bg-surface text-primary shadow-pill"
             : "text-secondary hover:text-primary"

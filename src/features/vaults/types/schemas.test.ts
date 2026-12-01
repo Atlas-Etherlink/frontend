@@ -78,3 +78,12 @@ describe("vault schemas", () => {
     ).toThrow();
   });
 });
+
+describe("allocations shape", () => {
+  it("accepts both the registry array and the Morpho API { items } object", async () => {
+    const { vaultSchema } = await import("./index");
+    const base = { chain_id: 1, vault_address: "0x1", version: "v2", metrics: {}, eligible_for_review: true };
+    expect(vaultSchema.parse({ ...base, allocations: [{ a: 1 }] }).allocations).toEqual([{ a: 1 }]);
+    expect(vaultSchema.parse({ ...base, allocations: { items: [{ a: 2 }] } }).allocations).toEqual([{ a: 2 }]);
+  });
+});

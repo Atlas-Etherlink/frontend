@@ -63,7 +63,10 @@ export const vaultSchema = z.object({
   curator: curatorSchema.optional(),
   chain_network: z.string().nullable().optional(),
   exposure: z.array(z.string()).optional(),
-  allocations: z.array(z.unknown()).optional(),
+  // The approved registry returns an array; the Morpho API catalog returns `{ items: [...] }`.
+  allocations: z
+    .union([z.array(z.unknown()), z.object({ items: z.array(z.unknown()) }).transform((value) => value.items)])
+    .optional(),
   fetched_at: z.string().nullable().optional(),
   eligible_for_review: z.boolean(),
   // Approved-registry fields (backend#1). Absent on read-only cross-chain rows.

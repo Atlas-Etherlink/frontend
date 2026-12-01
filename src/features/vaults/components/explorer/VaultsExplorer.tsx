@@ -72,6 +72,11 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         onAssetChange={setAssetFilter}
         riskFilter={riskFilter}
         onRiskChange={isCrossChain ? undefined : setRiskFilter}
+        onClearFilters={() => {
+          handleSearchChange("");
+          setAssetFilter("");
+          setRiskFilter("");
+        }}
       />
 
       {vaultsQuery.isError && vaultsQuery.data && (
@@ -116,10 +121,6 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
           displayedItemsCount={paginatedVaults.length}
           onPageChange={setCurrentPage}
         />
-      )}
-
-      {vaultsQuery.data?.policy_notice && (
-        <p className="mt-3 px-2 text-xs text-secondary">{vaultsQuery.data.policy_notice}</p>
       )}
     </section>
   );

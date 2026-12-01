@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import React, { useState } from "react";
+import React from "react";
+import { AddressLink } from "@/components/ui/AddressLink";
+import type { VaultOnchainState } from "@/lib/morpho-data/vault-onchain";
 import { TokenIcon } from "@/components/ui/TokenIcon";
 import { shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
@@ -46,31 +48,10 @@ function NetworkIcon({
   );
 }
 
-function getExplorerUrl(chainId: number, address: string): string {
-  if (chainId === 42793) {
-    return `https://explorer.etherlink.com/address/${address}`;
-  }
-  if (chainId === 8453) {
-    return `https://basescan.org/address/${address}`;
-  }
-  return `https://etherscan.io/address/${address}`;
-}
-
-export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
-  const [copied, setCopied] = useState(false);
-
-  const assetSymbol = vault.asset?.symbol ?? "USDC";
+export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity; onchain?: VaultOnchainState | undefined }) {
+  const assetSymbol = vault.asset?.symbol ?? "Asset";
   const vaultName = vault.name ?? vault.symbol ?? shortAddress(vault.vault_address);
   const curator = getCurator(vault);
-  const explorerUrl = getExplorerUrl(vault.chain_id, vault.vault_address);
-
-  const handleCopy = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    navigator.clipboard.writeText(vault.vault_address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   // Factual summary only; no marketing claims about strategy or collateral quality.
   const description =
@@ -134,42 +115,9 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
 
             {/* Badges Row */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
-              {/* Address with Explorer Link & Copy */}
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 font-mono text-secondary border border-border-subtle">
-                <a
-                  href={explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary inline-flex items-center gap-1 transition-colors"
-                  title="View on block explorer"
-                >
-                  <span>{shortAddress(vault.vault_address)}</span>
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    <polyline points="15 3 21 3 21 9" />
-                    <line x1="10" y1="14" x2="21" y2="3" />
-                  </svg>
-                </a>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="hover:text-primary transition-colors text-[11px] cursor-pointer"
-                  title="Copy address"
-                >
-                  <span aria-hidden="true">{copied ? "✓" : "📋"}</span>
-                  <span className="sr-only">{copied ? "Address copied" : "Copy address"}</span>
-                </button>
-              </div>
+              <span className="inline-flex items-center rounded-full bg-surface-muted px-3 py-1 border border-border-subtle">
+                <AddressLink address={vault.vault_address} chainId={vault.chain_id} label="Vault" />
+              </span>
 
               {/* Chain Network Badge */}
               <NetworkIcon chainId={vault.chain_id} network={vault.chain_network} />
@@ -210,7 +158,7 @@ export function VaultDetailHeader({ vault }: { vault: VaultOpportunity }) {
         <hr className="my-6 sm:my-8 border-border-subtle" />
 
         {/* Bottom 4-Column Metric Grid */}
-        <VaultDetailMetrics vault={vault} />
+        <VaultDetailMetrics vault={vault} onchain={onchain} />
       </div>
     </div>
   );
