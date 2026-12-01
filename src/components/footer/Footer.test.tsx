@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeVaults } from "@/components/network/HomeVaults";
@@ -102,6 +102,27 @@ describe("Footer network menu", () => {
     window.localStorage.setItem(NETWORK_STORAGE_KEY, "not-a-network");
     renderApp();
     expect(networkButton()).toHaveAccessibleName(/Network: Mainnet/);
+  });
+});
+
+describe("Footer resources", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    networkStore.setState({ networkId: "mainnet" });
+    resetAppStatus();
+    stubFetch();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("links to the FAQ page in the same tab", () => {
+    renderApp();
+    const resources = screen.getByRole("navigation", { name: "Resources" });
+    const faq = within(resources).getByRole("link", { name: "FAQ" });
+    expect(faq).toHaveAttribute("href", "/faq");
+    expect(faq).not.toHaveAttribute("target");
   });
 });
 
