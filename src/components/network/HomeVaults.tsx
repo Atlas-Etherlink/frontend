@@ -2,7 +2,7 @@
 
 import React from "react";
 import { VaultsExplorer } from "@/features/vaults";
-import { useNetwork } from "@/components/providers/NetworkProvider";
+import { useNetwork } from "@/store/network";
 import { TestnetPanel } from "./TestnetPanel";
 
 /** Mainnet shows the Earn catalog. Other networks show an explicit "no vaults" panel. */
