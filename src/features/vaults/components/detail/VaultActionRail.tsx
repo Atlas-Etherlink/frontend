@@ -3,10 +3,11 @@
 import React from "react";
 import type { VaultOpportunity } from "../../types";
 import { canDeposit, riskTierLabel } from "../../utils/risk";
+import { DepositForm } from "./DepositForm";
 
 /**
- * Right-hand rail. Risk comes first. No transaction control renders here until Unit 5
- * ships a simulated, registry-enabled deposit flow; until then the rail says why deposits are closed.
+ * Right-hand rail. Risk comes first. The deposit form renders only when the approved registry
+ * enables deposits for this vault; otherwise the rail says why deposits are closed.
  */
 export function VaultActionRail({ vault }: { vault: VaultOpportunity }) {
   const warnings = vault.risk_warnings ?? [];
@@ -43,11 +44,15 @@ export function VaultActionRail({ vault }: { vault: VaultOpportunity }) {
             {depositOpen ? "Open" : "Closed"}
           </span>
         </div>
-        <p className="mt-2 text-sm text-secondary text-pretty">
-          {depositOpen
-            ? "Deposits from Atlas are coming soon."
-            : "Atlas has not enabled deposits into this vault. It is listed for review and comparison only."}
-        </p>
+        {depositOpen ? (
+          <div className="mt-4">
+            <DepositForm vault={vault} />
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-secondary text-pretty">
+            Atlas has not enabled deposits into this vault. It is listed for review and comparison only.
+          </p>
+        )}
         <p className="mt-3 text-xs text-muted">Yield is variable and depends on borrower demand.</p>
       </div>
     </aside>

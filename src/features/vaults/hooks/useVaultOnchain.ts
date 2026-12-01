@@ -1,17 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createPublicClient, getAddress, http, type PublicClient } from "viem";
+import { getAddress } from "viem";
 import { ETHERLINK_CHAIN_ID, OFFICIAL_MORPHO_ETHERLINK_CONTRACTS } from "@/lib/chain-config";
-import { etherlinkMainnet } from "@/lib/chain-config/etherlink";
+import { getMainnetClient } from "@/lib/chain-config/public-client";
 import { readVaultOnchain } from "@/lib/morpho-data/vault-onchain";
 import type { VaultOpportunity } from "../types";
-
-let mainnetClient: PublicClient | null = null;
-function getMainnetClient(): PublicClient {
-  mainnetClient ??= createPublicClient({ chain: etherlinkMainnet, transport: http(), batch: { multicall: false } });
-  return mainnetClient;
-}
 
 /** On-chain reads are only wired for MetaMorpho V1.1 on Tezos X mainnet. Other vaults never fall back to it. */
 export function supportsOnchainDetail(vault: VaultOpportunity): boolean {
