@@ -136,14 +136,15 @@ describe("WithdrawFormView", () => {
 
 describe("VaultActionRail actions", () => {
   afterEach(cleanup);
-  const vault = (flags: ("display" | "deposit" | "withdraw")[]) =>
+  // Mirrors the backend: depositable_from_tezos_x is true exactly when the deposit flag is set.
+  const vault = (flags: ("display" | "deposit" | "withdraw")[], chainId = 42793) =>
     ({
-      chain_id: 42793,
+      chain_id: chainId,
       vault_address: "0x7a78bB51D513b8c63e2BB9bd3F1c223B613a10aF",
       version: "v1.1",
       metrics: {},
       eligible_for_review: true,
-      depositable_from_tezos_x: true,
+      depositable_from_tezos_x: flags.includes("deposit"),
       risk_tier: "elevated",
       risk_warnings: [],
       feature_flags: flags,
@@ -169,5 +170,11 @@ describe("VaultActionRail actions", () => {
     expect(screen.getByRole("heading", { name: "Withdraw" })).toBeTruthy();
     expect(screen.getByText(/closed new deposits/)).toBeTruthy();
     expect(screen.getByText("withdraw form")).toBeTruthy();
+  });
+
+  it("never shows a withdraw form for a vault on another chain", () => {
+    render(<VaultActionRail vault={vault(["display", "withdraw"], 8453)} />);
+    expect(screen.getByText("Closed")).toBeTruthy();
+    expect(screen.queryByText("withdraw form")).toBeNull();
   });
 });

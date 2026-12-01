@@ -1,3 +1,4 @@
+import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
 import type { RiskTier, VaultOpportunity } from "../types";
 
 /** Human-readable text for backend risk-warning codes (see backend docs/vault-reviews). */
@@ -37,7 +38,11 @@ export function canDeposit(vault: VaultOpportunity): boolean {
   return vault.depositable_from_tezos_x === true && (vault.feature_flags ?? []).includes("deposit");
 }
 
-/** A withdraw control may only render when the approved registry enables it. */
+/**
+ * A withdraw control may only render when the approved registry enables it for a Tezos X vault.
+ * It must not depend on `depositable_from_tezos_x`: the backend derives that from the deposit flag,
+ * and users must still be able to exit after deposits close.
+ */
 export function canWithdraw(vault: VaultOpportunity): boolean {
-  return vault.depositable_from_tezos_x === true && (vault.feature_flags ?? []).includes("withdraw");
+  return vault.chain_id === ETHERLINK_CHAIN_ID && (vault.feature_flags ?? []).includes("withdraw");
 }
