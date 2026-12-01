@@ -1,7 +1,20 @@
 "use client";
 
 import React from "react";
+import { Select, type SelectOption } from "@/components/ui/Select";
+import { TokenIcon } from "@/components/ui/TokenIcon";
 import type { RiskTier } from "../../types";
+
+type RiskValue = RiskTier | "";
+
+const dot = (className: string) => <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${className}`} />;
+
+const RISK_OPTIONS: ReadonlyArray<SelectOption<RiskValue>> = [
+  { value: "", label: "All risk tiers", icon: dot("bg-border") },
+  { value: "standard", label: "Standard", icon: dot("bg-positive") },
+  { value: "elevated", label: "Elevated", icon: dot("bg-warning") },
+  { value: "high", label: "High", icon: dot("bg-danger") },
+];
 
 interface VaultsFilterBarProps {
   title?: string;
@@ -15,10 +28,9 @@ interface VaultsFilterBarProps {
   onAssetChange?: (asset: string) => void;
   riskFilter?: RiskTier | "";
   onRiskChange?: ((risk: RiskTier | "") => void) | undefined;
+  /** Shown with a reset control when any filter or search is active. */
+  onClearFilters?: (() => void) | undefined;
 }
-
-const selectClass =
-  "h-10 rounded-full border border-border bg-surface-muted px-3 text-sm text-primary focus:outline-none focus:ring-2 focus:ring-accent cursor-pointer";
 
 export function VaultsFilterBar({
   title = "Vaults",
@@ -32,47 +44,41 @@ export function VaultsFilterBar({
   onAssetChange,
   riskFilter = "",
   onRiskChange,
+  onClearFilters,
 }: VaultsFilterBarProps) {
+  const assetSelectOptions: ReadonlyArray<SelectOption<string>> = [
+    { value: "", label: "All assets", icon: dot("bg-border") },
+    ...assetOptions.map((symbol) => ({ value: symbol, label: symbol, icon: <TokenIcon symbol={symbol} className="h-4 w-4" /> })),
+  ];
+  const hasActiveFilter = Boolean(query.trim() || assetFilter || riskFilter);
+
   return (
-    <div className="flex items-center justify-between px-2 py-3">
-      <h2 id={headingId} className="font-serif text-3xl tracking-tight text-primary">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-2 py-3">
+      <h2 id={headingId} className="font-serif text-3xl tracking-tight text-primary text-balance">
         {title}
       </h2>
 
-      <div className="relative flex items-center justify-end gap-2">
-        {onAssetChange && assetOptions.length > 0 && (
-          <select
-            aria-label="Filter by asset"
-            value={assetFilter}
-            onChange={(event) => onAssetChange(event.target.value)}
-            className={selectClass}
+      <div className="relative flex flex-wrap items-center justify-end gap-2">
+        {onClearFilters && hasActiveFilter && (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="h-10 rounded-full px-3 text-sm font-medium text-secondary transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
-            <option value="">All assets</option>
-            {assetOptions.map((symbol) => (
-              <option key={symbol} value={symbol}>
-                {symbol}
-              </option>
-            ))}
-          </select>
+            Clear filters
+          </button>
+        )}
+        {onAssetChange && assetOptions.length > 0 && (
+          <Select label="Filter by asset" value={assetFilter} options={assetSelectOptions} onChange={onAssetChange} align="end" />
         )}
         {onRiskChange && (
-          <select
-            aria-label="Filter by risk tier"
-            value={riskFilter}
-            onChange={(event) => onRiskChange(event.target.value as RiskTier | "")}
-            className={selectClass}
-          >
-            <option value="">All risk tiers</option>
-            <option value="standard">Standard</option>
-            <option value="elevated">Elevated</option>
-            <option value="high">High</option>
-          </select>
+          <Select label="Filter by risk tier" value={riskFilter} options={RISK_OPTIONS} onChange={onRiskChange} align="end" />
         )}
         {!isSearchOpen ? (
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-muted text-secondary transition-colors hover:border-accent hover:text-primary focus:outline-none focus:ring-2 focus:ring-accent cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-muted text-secondary transition-colors hover:border-accent hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             aria-label="Search vault opportunities"
           >
             <svg
@@ -107,7 +113,11 @@ export function VaultsFilterBar({
               onBlur={() => {
                 if (!query.trim()) setIsSearchOpen(false);
               }}
-              placeholder="Search vault, curator or asset"
+              aria-label="Search vaults"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Search vault, curator, or asset…"
               className="h-10 w-full rounded-full border border-border bg-surface-muted pl-10 pr-9 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent-light text-primary"
             />
             <button

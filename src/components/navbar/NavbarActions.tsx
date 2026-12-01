@@ -40,7 +40,7 @@ export function NavbarActions() {
       ) : (
         <button
           onClick={handleLoginClick}
-          className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white shadow-pill hover:opacity-90 transition-all focus:outline-hidden focus:ring-2 focus:ring-accent focus:ring-offset-2"
+          className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white shadow-pill hover:opacity-90 transition focus:outline-hidden focus:ring-2 focus:ring-accent focus:ring-offset-2"
         >
           Log In
         </button>
