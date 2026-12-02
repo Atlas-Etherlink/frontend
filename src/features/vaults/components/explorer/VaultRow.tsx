@@ -66,19 +66,19 @@ export function VaultRow({
   return (
     <tr
       onClick={interactive ? () => router.push(detailHref) : undefined}
-      className={`group/row border-b border-border-subtle last:border-b-0 transition-colors ${
-        interactive ? "hover:bg-surface-muted/70 cursor-pointer" : ""
+      className={`group/row border-b border-border-subtle last:border-b-0 transition-colors duration-150 ${
+        interactive ? "hover:bg-surface-muted/60 cursor-pointer" : ""
       }`}
     >
       {/* Vault */}
-      <td className="px-5 py-4">
+      <td className="px-4 py-3.5">
         <div className="flex items-center gap-2.5">
           <TokenIcon symbol={assetSymbol} vaultName={vaultName} />
           {interactive ? (
             <Link
               href={detailHref}
               onClick={(event) => event.stopPropagation()}
-              className="rounded font-semibold text-primary hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded font-semibold text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {vaultName}
             </Link>
@@ -86,7 +86,7 @@ export function VaultRow({
             <span className="font-semibold text-primary">{vaultName}</span>
           )}
           {vault.version === "v2" && (
-            <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
+            <span className="rounded border border-blue-200 bg-accent-light px-1.5 py-0.5 text-[11px] font-semibold text-accent">
               V2
             </span>
           )}
@@ -94,23 +94,23 @@ export function VaultRow({
       </td>
 
       {/* Deposits (TVL) */}
-      <td className="px-5 py-4">
+      <td className="px-4 py-3.5">
         <span className="font-medium text-primary tabular-nums">{formatUsdOrUnavailable(vault.metrics.tvl_usd)}</span>
       </td>
 
       {/* Liquidity */}
-      <td className="px-5 py-4">
+      <td className="px-4 py-3.5">
         <span className="font-medium text-primary tabular-nums">
           {formatUsdOrUnavailable(vault.metrics.liquidity_usd)}
         </span>
       </td>
 
       {/* Exposure */}
-      <td className="px-5 py-4">
+      <td className="px-4 py-3.5">
         {exposures.length > 0 ? (
           <div className="flex -space-x-1.5 overflow-hidden items-center">
             {exposures.map((tokenSym) => (
-              <div key={tokenSym} className="ring-2 ring-surface rounded-full shadow-2xs" title={tokenSym}>
+              <div key={tokenSym} className="ring-2 ring-surface rounded-full" title={tokenSym}>
                 <TokenIcon symbol={tokenSym} />
               </div>
             ))}
@@ -121,14 +121,14 @@ export function VaultRow({
       </td>
 
       {/* Curator */}
-      <td className="px-5 py-4">
+      <td className="px-4 py-3.5">
         {curator.known ? (
           <div className="flex items-center gap-2">
             {curator.image ? (
               <img
                 src={curator.image}
                 alt=""
-                className="h-5 w-5 rounded-full object-contain shadow-2xs"
+                className="h-5 w-5 rounded-full object-contain"
               />
             ) : (
               <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[10px] font-bold text-secondary border border-border">
@@ -143,12 +143,12 @@ export function VaultRow({
       </td>
 
       {/* Risk */}
-      <td className="px-5 py-4">
+      <td className="px-4 py-3.5">
         <RiskTierBadge tier={vault.risk_tier} />
       </td>
 
       {/* APY */}
-      <td className="px-5 py-4 text-right">
+      <td className="px-4 py-3.5 text-right">
         <div className="relative inline-flex items-center justify-end gap-1.5 font-semibold text-primary tabular-nums">
           <span>
             <span className="sr-only">Net APY: </span>
@@ -169,7 +169,7 @@ export function VaultRow({
               onMouseLeave={() => setShowTooltip(false)}
               onFocus={() => setShowTooltip(true)}
               onBlur={() => setShowTooltip(false)}
-              className="text-blue-500 hover:text-blue-600 transition-colors focus:outline-none cursor-pointer"
+              className="text-blue-500 hover:text-blue-600 transition-colors duration-150 focus:outline-none cursor-pointer"
               aria-label="Rewards details"
             >
               <SparkleIcon className="h-4 w-4" />
@@ -177,7 +177,7 @@ export function VaultRow({
           )}
 
           {hasRewards && showTooltip && (
-            <div className="absolute right-0 bottom-full mb-2 z-30 w-56 rounded-xl border border-border bg-surface p-3 shadow-xl text-xs space-y-1.5 text-left animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 bottom-full mb-2 z-30 w-56 rounded-lg border border-border bg-surface p-3 shadow-popover text-xs space-y-1.5 text-left">
               <div className="flex items-center justify-between border-b border-border-subtle pb-1.5 font-semibold text-primary">
                 <span className="flex items-center gap-1.5">
                   <MorphoLogo className="h-4 w-4 rounded-full" />
@@ -205,7 +205,7 @@ export function VaultRow({
         </div>
         <div className="text-[11px] font-normal text-secondary">
           {freshness === "stale" && (
-            <span className="mr-1 rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">Stale</span>
+            <span className="mr-1 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">Stale</span>
           )}
           Updated {updatedAgo}
         </div>

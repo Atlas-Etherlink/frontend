@@ -143,8 +143,8 @@ export function Select<V extends string>({
         aria-activedescendant={open ? optionId(activeIndex) : undefined}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
-        className={`inline-flex h-10 items-center gap-2 rounded-full border bg-surface-muted pl-3.5 pr-3 text-sm text-primary transition-[border-color,background-color,box-shadow] duration-150 hover:border-accent/60 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
-          open ? "border-accent bg-surface ring-2 ring-accent-light" : "border-border"
+        className={`inline-flex h-9 items-center gap-2 rounded-md border bg-surface px-3 text-sm text-primary transition-colors duration-150 hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+          open ? "border-accent ring-2 ring-accent/20" : "border-border"
         }`}
       >
         {showLabel && <span className="text-secondary">{label}:</span>}
@@ -156,7 +156,7 @@ export function Select<V extends string>({
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
-          className={`h-4 w-4 text-secondary transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 text-secondary ${open ? "rotate-180" : ""}`}
         >
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -168,7 +168,7 @@ export function Select<V extends string>({
         role="listbox"
         aria-label={label}
         hidden={!open}
-        className={`absolute top-full z-30 mt-2 max-h-72 min-w-full overflow-auto overscroll-contain rounded-2xl border border-border bg-surface p-1.5 shadow-xl ${
+        className={`absolute top-full z-30 mt-1.5 max-h-72 min-w-full overflow-auto overscroll-contain rounded-lg border border-border bg-surface p-1 shadow-popover ${
           align === "end" ? "right-0" : "left-0"
         }`}
       >
@@ -184,7 +184,7 @@ export function Select<V extends string>({
               // Pointer users pick with a click; keyboard users never focus options (activedescendant).
               onPointerMove={() => setActiveIndex(index)}
               onClick={() => commit(index)}
-              className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm ${
+              className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm ${
                 isActive ? "bg-surface-muted text-primary" : "text-secondary"
               } ${isSelected ? "font-semibold text-primary" : ""}`}
             >

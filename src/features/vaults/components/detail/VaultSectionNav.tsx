@@ -32,16 +32,18 @@ export function VaultSectionNav() {
   }, []);
 
   return (
-    <nav aria-label="Vault sections" className="sticky top-16 z-20 -mx-1 overflow-x-auto px-1 py-2">
-      <ul className="inline-flex items-center gap-1 rounded-full border border-border bg-surface/90 p-1 shadow-pill backdrop-blur">
+    <nav aria-label="Vault sections" className="sticky top-14 z-20 overflow-x-auto border-b border-border bg-background">
+      <ul className="flex items-center gap-1">
         {VAULT_SECTIONS.map(({ id, label }) => (
           <li key={id}>
             <a
               href={`#${id}`}
               aria-current={active === id ? "location" : undefined}
               onClick={() => setActive(id)}
-              className={`block whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                active === id ? "bg-brand-black text-white" : "text-secondary hover:text-primary"
+              className={`block whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                active === id
+                  ? "border-primary text-primary"
+                  : "border-transparent text-secondary hover:text-primary"
               }`}
             >
               {label}

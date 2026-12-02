@@ -28,25 +28,25 @@ export function VaultActionRail({ vault }: { vault: VaultOpportunity }) {
         : "border-amber-200 bg-amber-50 text-amber-950";
 
   return (
-    <aside aria-label="Deposit and withdraw" className="space-y-4 lg:sticky lg:top-24">
-      <div className={`rounded-3xl border p-5 ${tierTone}`}>
+    <aside aria-label="Deposit and withdraw" className="space-y-4 lg:sticky lg:top-20">
+      <div className={`rounded-lg border p-4 ${tierTone}`}>
         <p className="text-sm font-semibold">{riskTierLabel(vault.risk_tier)}</p>
         <p className="mt-1 text-sm opacity-90">
           {warnings.length > 0
             ? `${warnings.length} risk ${warnings.length === 1 ? "warning" : "warnings"} recorded by the Atlas review.`
             : "No specific warnings recorded."}
         </p>
-        <a href="#risk" className="mt-3 inline-block text-sm font-semibold underline underline-offset-2">
+        <a href="#risk" className="mt-2.5 inline-block text-sm font-semibold underline underline-offset-2">
           Read the risks
         </a>
       </div>
 
-      <div className="rounded-3xl border border-border bg-surface p-5 shadow-pill">
+      <div className="rounded-lg border border-border bg-surface p-5">
         {actions.length === 0 ? (
           <>
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl text-primary">Deposit</h2>
-              <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-secondary">Closed</span>
+              <h2 className="text-base font-semibold text-primary">Deposit</h2>
+              <span className="rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-secondary">Closed</span>
             </div>
             <p className="mt-2 text-sm text-secondary text-pretty">
               Atlas has not enabled deposits into this vault. It is listed for review and comparison only.
@@ -55,9 +55,9 @@ export function VaultActionRail({ vault }: { vault: VaultOpportunity }) {
         ) : (
           <>
             {actions.length === 1 ? (
-              <h2 className="font-serif text-xl text-primary">{ACTION_LABELS[active]}</h2>
+              <h2 className="text-base font-semibold text-primary">{ACTION_LABELS[active]}</h2>
             ) : (
-              <div role="tablist" aria-label="Vault action" className="flex gap-1 rounded-full bg-surface-muted p-1">
+              <div role="tablist" aria-label="Vault action" className="flex border-b border-border">
                 {actions.map((action) => (
                   <button
                     key={action}
@@ -67,8 +67,10 @@ export function VaultActionRail({ vault }: { vault: VaultOpportunity }) {
                     aria-selected={active === action}
                     aria-controls={`${tabsId}-panel`}
                     onClick={() => setTab(action)}
-                    className={`flex-1 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
-                      active === action ? "bg-surface text-primary shadow-pill" : "text-secondary hover:text-primary"
+                    className={`-mb-px flex-1 border-b-2 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+                      active === action
+                        ? "border-primary text-primary"
+                        : "border-transparent text-secondary hover:text-primary"
                     }`}
                   >
                     {ACTION_LABELS[action]}

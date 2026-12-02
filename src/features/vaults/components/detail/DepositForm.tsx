@@ -55,7 +55,7 @@ export function DepositFormView({ flow, chainId }: { flow: DepositFlow; chainId:
           </label>
           <span className="text-xs text-muted">Wallet: {exact(ctx.assetBalance, decimals, symbol)}</span>
         </div>
-        <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2 focus-within:border-primary">
+        <div className="mt-1.5 flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
           <input
             id={inputId}
             inputMode="decimal"
@@ -65,14 +65,14 @@ export function DepositFormView({ flow, chainId }: { flow: DepositFlow; chainId:
             disabled={running}
             aria-invalid={Boolean(inputProblem || planProblem)}
             onChange={(e) => flow.setInput(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-lg text-primary outline-none"
+            className="min-w-0 flex-1 bg-transparent text-base tabular-nums text-primary outline-none"
           />
           <span className="text-sm text-secondary">{symbol}</span>
           <button
             type="button"
             disabled={running || max === 0n}
             onClick={() => flow.setInput(formatUnits(max, decimals))}
-            className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-primary disabled:opacity-40 cursor-pointer"
+            className="rounded-md border border-border bg-surface-muted px-2 py-1 text-xs font-medium text-primary transition-colors duration-150 hover:bg-surface-hover disabled:opacity-40 cursor-pointer"
           >
             Max
           </button>
@@ -84,7 +84,7 @@ export function DepositFormView({ flow, chainId }: { flow: DepositFlow; chainId:
         <dl className="space-y-1 text-xs text-secondary">
           <div className="flex justify-between">
             <dt>You receive (estimate)</dt>
-            <dd className="text-primary">
+            <dd className="text-primary tabular-nums">
               {flow.preview.data !== undefined
                 ? `${formatTokenAmount(flow.preview.data, ctx.shareDecimals, null, { compact: false })} shares`
                 : "…"}
@@ -97,7 +97,7 @@ export function DepositFormView({ flow, chainId }: { flow: DepositFlow; chainId:
       )}
 
       {!flow.acknowledged && (
-        <div className="rounded-2xl bg-surface-muted p-3 text-xs text-secondary">
+        <div className="rounded-md border border-border-subtle bg-surface-muted/60 p-3 text-xs text-secondary">
           <p className="font-semibold text-primary">Before your first deposit</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-4">
             {ACKNOWLEDGEMENT_POINTS.map((point) => (

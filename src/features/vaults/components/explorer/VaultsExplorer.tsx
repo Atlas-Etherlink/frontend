@@ -37,8 +37,6 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
 
   const {
     query,
-    isSearchOpen,
-    setIsSearchOpen,
     sortKey,
     sortDirection,
     currentPage,
@@ -56,16 +54,11 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
   } = useVaultFilters(vaultsQuery.data?.items ?? []);
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-3xl border border-border bg-surface p-3 shadow-pill sm:p-5"
-    >
+    <section aria-labelledby={headingId} className="space-y-3">
       <VaultsFilterBar
         title={title}
         headingId={headingId}
         query={query}
-        isSearchOpen={isSearchOpen}
-        setIsSearchOpen={setIsSearchOpen}
         onSearchChange={handleSearchChange}
         assetOptions={assetOptions}
         assetFilter={assetFilter}
@@ -80,7 +73,7 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
       />
 
       {vaultsQuery.isError && vaultsQuery.data && (
-        <p role="alert" className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
           Could not refresh the catalog. Showing the last loaded data, which may be out of date.{" "}
           <button type="button" onClick={() => vaultsQuery.refetch()} className="font-semibold underline cursor-pointer">
             Retry
@@ -91,7 +84,7 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
       {isCrossChain && (
         <p
           role="note"
-          className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
         >
           <strong>Not depositable from Tezos X.</strong> These vaults are on other chains and are shown for
           comparison only. They passed a draft data screen, not an Atlas review.
