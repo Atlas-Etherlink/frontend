@@ -152,3 +152,9 @@ Acceptance criteria:
 - Risk tier badge (text plus symbol), human-readable warnings, and a Risk panel with review date, onchain verification block, and deposit status. `canDeposit` requires both `feature_flags` containing `deposit` and `depositable_from_tezos_x`.
 - Removed invented data: the default 0.89% rewards APR, the "Clearstar" default curator, guessed exposure icons, the "blue-chip" description, "Rewards Active", and the fake fallback vault on unknown addresses. Null metrics show "Unavailable", never "$0.00". The stray "$" prefix is gone.
 - Verification: typecheck, lint (0 errors), 27/27 tests, and production build pass on Node 24 with pnpm 11. Screenshots against live mainnet data are in `context/snapshots/fe-10/`.
+
+### 2026-12-02 - UI system and read-only portfolio
+
+- Applied the shared no-slop-ui rules across Markets, Vault Detail, FAQ, navigation, dialogs, and reusable controls. Added a read-only Portfolio route that reads connected-wallet ERC-4626 positions and marks unsupported USD totals, earnings, and rewards unavailable.
+- UI changes are isolated on `feat/no-slop-ui-and-portfolio`, stacked on `feat/unit-6-withdraw`. Existing local transaction-flow edits and fork-test files are outside this UI change.
+- Generated Playwright results, reports, and probe images are ignored. Review screenshots and current validation results are attached to the PR.

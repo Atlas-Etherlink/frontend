@@ -19,31 +19,31 @@ export default function FaqPage() {
         <span className="font-medium text-primary">FAQ</span>
       </nav>
 
-      <header className="mb-10">
-        <h1 className="font-serif text-4xl tracking-tight text-primary sm:text-5xl">
+      <header className="mb-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
           Frequently asked questions
         </h1>
-        <p className="mt-3 text-secondary">
+        <p className="mt-2 text-sm text-secondary">
           How Atlas works, what it costs, and what can go wrong.
         </p>
       </header>
 
-      <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-8">
         {FAQ_SECTIONS.map((section) => (
           <section key={section.id} aria-labelledby={`faq-${section.id}`}>
-            <h2 id={`faq-${section.id}`} className="mb-4 font-serif text-2xl tracking-tight text-primary">
+            <h2 id={`faq-${section.id}`} className="mb-3 text-base font-semibold tracking-tight text-primary sm:text-lg">
               {section.title}
             </h2>
-            <div className="divide-y divide-border-subtle rounded-3xl border border-border bg-surface shadow-pill">
+            <div className="divide-y divide-border-subtle rounded-lg border border-border bg-surface">
               {section.items.map((item) => (
-                <details key={item.id} id={item.id} className="group px-6 py-1">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium text-primary [&::-webkit-details-marker]:hidden">
+                <details key={item.id} id={item.id} className="group px-5 py-1">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
                     {item.question}
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 20 20"
                       fill="currentColor"
-                      className="h-5 w-5 shrink-0 text-secondary transition-transform group-open:rotate-180"
+                      className="h-4 w-4 shrink-0 text-secondary group-open:rotate-180"
                     >
                       <path
                         fillRule="evenodd"

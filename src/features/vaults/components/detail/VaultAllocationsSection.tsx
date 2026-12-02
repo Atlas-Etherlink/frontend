@@ -69,11 +69,11 @@ export function VaultAllocationsSection({ chainId, query, supported }: { chainId
                           <div className="font-medium text-primary">{amount(m.vaultAssets)}</div>
                           <div className="mt-1.5 flex items-center gap-2">
                             <div
-                              className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-muted"
+                              className="h-1.5 w-24 overflow-hidden rounded-xs bg-surface-muted"
                               role="img"
                               aria-label={`${formatPercent(share, 1)} of vault`}
                             >
-                              <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, share * 100)}%` }} />
+                              <div className="h-full rounded-xs bg-accent" style={{ width: `${Math.min(100, share * 100)}%` }} />
                             </div>
                             <span className="text-xs text-secondary">{formatPercent(share, 1)}</span>
                           </div>
@@ -117,7 +117,7 @@ export function VaultAllocationsSection({ chainId, query, supported }: { chainId
 function Tag({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "warning" }) {
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
         tone === "warning" ? "bg-amber-100 text-amber-900" : "bg-surface-muted text-secondary"
       }`}
     >

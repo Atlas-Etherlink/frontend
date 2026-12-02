@@ -20,7 +20,7 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8 md:flex-row md:justify-between">
           <div className="max-w-sm">
-            <p className="font-serif text-2xl tracking-tight text-primary">Atlas</p>
+            <p className="text-base font-semibold tracking-tight text-primary">Atlas</p>
             <p className="mt-2 text-sm text-secondary">
               Non-custodial Earn for Tezos X. You keep custody of your funds in your own wallet.
             </p>
@@ -29,8 +29,11 @@ export function Footer() {
           <div className="flex gap-16">
             <nav aria-label="Atlas" className="flex flex-col gap-3">
               <p className="text-sm font-semibold text-primary">Atlas</p>
-              <Link href="/" className="text-sm text-secondary transition-colors hover:text-primary">
+              <Link href="/" className="text-sm text-secondary transition-colors duration-150 hover:text-primary">
                 Markets
+              </Link>
+              <Link href="/portfolio" className="text-sm text-secondary transition-colors duration-150 hover:text-primary">
+                Portfolio
               </Link>
             </nav>
             <nav aria-label="Resources" className="flex flex-col gap-3">

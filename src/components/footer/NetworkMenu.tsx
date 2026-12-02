@@ -36,7 +36,7 @@ export function NetworkMenu() {
         aria-controls={open ? menuId : undefined}
         aria-label={`Network: ${network.label}. Change network`}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-secondary transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+        className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-secondary transition-colors duration-150 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
       >
         <span
           aria-hidden="true"
@@ -53,9 +53,9 @@ export function NetworkMenu() {
           id={menuId}
           role="menu"
           aria-label="Network"
-          className="absolute bottom-full left-0 z-40 mb-2 w-56 rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
+          className="absolute bottom-full left-0 z-40 mb-1.5 w-56 rounded-lg border border-border bg-surface p-1 shadow-popover"
         >
-          <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Network</p>
+          <p className="px-2.5 py-1.5 text-xs font-medium text-muted">Network</p>
           {NETWORK_ORDER.map((id) => {
             const item = NETWORKS[id];
             const active = item.id === network.id;
@@ -69,7 +69,7 @@ export function NetworkMenu() {
                   setNetwork(id);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
                   active ? "bg-surface-muted font-semibold text-primary" : "text-secondary hover:bg-surface-muted hover:text-primary"
                 }`}
               >

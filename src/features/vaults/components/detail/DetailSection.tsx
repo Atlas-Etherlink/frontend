@@ -19,11 +19,11 @@ export function DetailSection({
     <section
       id={id}
       aria-labelledby={headingId}
-      className="scroll-mt-36 rounded-3xl border border-border/80 bg-surface p-5 shadow-pill sm:p-7"
+      className="scroll-mt-32 rounded-lg border border-border bg-surface p-5"
     >
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={headingId} className="font-serif text-2xl tracking-tight text-primary text-balance">
+          <h2 id={headingId} className="text-base font-semibold tracking-tight text-primary sm:text-lg text-balance">
             {title}
           </h2>
           {description && <p className="mt-1 text-sm text-secondary text-pretty">{description}</p>}

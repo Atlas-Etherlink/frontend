@@ -5,7 +5,7 @@ import { explorerTxUrl } from "@/lib/chain-config/explorer";
 import type { TxProgress } from "@/lib/vault-actions";
 
 export const primaryButton =
-  "w-full rounded-full bg-primary px-5 py-2.5 font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer";
+  "w-full min-h-10 rounded-md bg-brand-black px-4 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer";
 
 export function progressLabel(progress: TxProgress): string {
   if (progress.phase === "simulating") return "Checking the transaction…";
