@@ -58,6 +58,7 @@ function makeClients(opts: {
   simulateContract?: () => Promise<unknown>;
 } = {}) {
   const publicClient = {
+    estimateContractGas: vi.fn(async () => 100_000n),
     simulateContract: vi.fn(opts.simulateContract ?? (async () => ({ request: { address: VAULT } }))),
     waitForTransactionReceipt: vi.fn(
       opts.waitForTransactionReceipt ?? (async () => ({ status: "success", transactionHash: HASH_A })),
@@ -166,6 +167,15 @@ describe("executeDeposit failure states", () => {
     });
     const result = await executeDeposit(params);
     expect(result.receipt).toMatchObject({ status: "success", transactionHash: HASH_B });
+  });
+
+  it("sends every write with the gas estimate plus a 30% margin", async () => {
+    const { params, walletClient } = makeClients();
+    await executeDeposit({ ...params, needsApproval: true });
+    expect(walletClient.writeContract).toHaveBeenCalledTimes(2);
+    for (const [args] of walletClient.writeContract.mock.calls as unknown as [{ gas: bigint }][]) {
+      expect(args.gas).toBe(130_000n);
+    }
   });
 
   it("approves the exact amount, to the vault, before depositing", async () => {

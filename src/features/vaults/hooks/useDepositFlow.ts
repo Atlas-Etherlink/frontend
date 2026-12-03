@@ -85,6 +85,15 @@ export function useDepositFlow(vault: VaultOpportunity) {
   const submit = async () => {
     if (!account || !context.data || amount === null || !plan?.ok || !acknowledged || running) return;
     setStatus({ kind: "running", progress: { step: plan.needsApproval ? "approve" : "deposit", phase: "simulating" } });
+    // Re-read balances, allowance, position, and vault state before reporting the outcome, so the
+    // form never offers an action based on pre-transaction values. Done on failure too: an approval
+    // or a replaced transaction may have landed.
+    const refresh = () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["atlas", "deposit-context"] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas", "withdraw-context"] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas", "vault-onchain"] }),
+      ]).catch(() => undefined);
     try {
       const walletClient = await txWallet.getWalletClient();
       const result = await executeDeposit({
@@ -97,19 +106,15 @@ export function useDepositFlow(vault: VaultOpportunity) {
         needsApproval: plan.needsApproval,
         onProgress: (progress) => setStatus({ kind: "running", progress }),
       });
+      await refresh();
       setStatus({ kind: "success", hash: result.depositHash, amount });
       setInput("");
     } catch (error) {
+      await refresh();
       setStatus({ kind: "error", error: classifyTxError(error) });
-    } finally {
-      // Refresh balances, allowance, shares, and vault state whatever happened: an approval may have landed.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["atlas", "deposit-context"] }),
-        queryClient.invalidateQueries({ queryKey: ["atlas", "withdraw-context"] }),
-        queryClient.invalidateQueries({ queryKey: ["atlas", "vault-onchain"] }),
-      ]);
     }
   };
+
 
   return {
     enabled,

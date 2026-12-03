@@ -36,3 +36,13 @@ export async function waitForSuccess(publicClient: PublicClient, hash: Hash, tim
   if (receipt.status !== "success") throw new RevertedReceiptError(receipt.transactionHash);
   return receipt;
 }
+
+/**
+ * Gas limit sent with every write: the node's estimate plus 30%. An estimate is taken against one block,
+ * and a vault accrues interest on each call, so execution can cost more than estimated. Seen on a mainnet
+ * fork: a MetaMorpho withdraw sent with the bare estimate ran out of gas in its final USDC transfer.
+ * Unused gas isn't charged.
+ */
+export function withGasMargin(estimate: bigint): bigint {
+  return (estimate * 130n) / 100n;
+}

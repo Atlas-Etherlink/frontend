@@ -1,6 +1,6 @@
 import { erc20Abi, erc4626Abi, getAddress, isAddressEqual, type Address, type Hash, type PublicClient, type TransactionReceipt } from "viem";
 import { AssetMismatchError } from "./errors";
-import { assertChain, waitForSuccess, type TxProgress, type TxWalletClient } from "./tx";
+import { assertChain, waitForSuccess, withGasMargin, type TxProgress, type TxWalletClient } from "./tx";
 
 /** Position and exit limits read at one block. All amounts are base units. */
 export interface WithdrawContext {
@@ -127,7 +127,7 @@ export async function executeWithdraw(params: ExecuteWithdrawParams): Promise<Wi
       args: [call.shares, account.address, account.address],
     });
     onProgress?.({ step, phase: "signing" });
-    hash = await walletClient.writeContract({ ...request, chain });
+    hash = await walletClient.writeContract({ ...request, gas: withGasMargin(await publicClient.estimateContractGas(request)), chain });
   } else {
     const { request } = await publicClient.simulateContract({
       account,
@@ -137,7 +137,7 @@ export async function executeWithdraw(params: ExecuteWithdrawParams): Promise<Wi
       args: [call.assets, account.address, account.address],
     });
     onProgress?.({ step, phase: "signing" });
-    hash = await walletClient.writeContract({ ...request, chain });
+    hash = await walletClient.writeContract({ ...request, gas: withGasMargin(await publicClient.estimateContractGas(request)), chain });
   }
   onProgress?.({ step, phase: "pending", hash });
   const receipt = await waitForSuccess(publicClient, hash, timeoutMs);
