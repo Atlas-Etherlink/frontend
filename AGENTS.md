@@ -62,3 +62,12 @@ pnpm build          # production build; required before calling a unit done
   bridge flow ships.
 - Snapshot images live in `context/snapshots/`. Update them deliberately, not as a side effect.
 
+## UI Guardrails (no-slop-ui)
+
+All pages follow the restrained `LeoStehlik/no-slop-ui` visual system:
+
+- **Typography:** Single sans-serif (`Inter`) for UI and headings, plus monospace for addresses/hashes, with `tabular-nums` on numeric figures. Never mix serif display fonts (`Playfair Display` / `font-serif`) or use `Segoe UI`.
+- **Radius & Surfaces:** `6px` (`rounded-md`) for buttons, inputs, tabs, chips, and badges; `8px` (`rounded-lg`) for cards, tables, popovers, and dialogs. Never use `rounded-full` on buttons/tabs/inputs/badges or `rounded-2xl`/`rounded-3xl`. Use solid surfaces with `1px solid` borders — no `backdrop-blur`, dot-matrix patterns, or decorative watermarks.
+- **Shadows & Motion:** Max `0 2px 8px rgba(0,0,0,0.08)` (`.shadow-popover`) on menus/modals. Transitions are `150ms` color/opacity only — no `animate-in`, scale, or hover translate transforms.
+- **Layout:** No marketing hero sections inside the app, no nested cards, underline tabs (`border-b-2`) instead of pill segments, and no invented `$0.00` or placeholder metrics.
+

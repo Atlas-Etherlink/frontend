@@ -38,19 +38,19 @@ export function VaultsTable({
       <th
         scope="col"
         aria-sort={isSorted ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
-        className={`px-5 py-4 ${align === "right" ? "text-right" : ""}`}
+        className={`px-4 py-3 ${align === "right" ? "text-right" : ""}`}
       >
         <button
           type="button"
           onClick={() => onSort(key)}
-          className={`group/th inline-flex items-center gap-1 rounded font-semibold transition-colors hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+          className={`group/th inline-flex items-center gap-1 rounded font-medium transition-colors duration-150 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
             align === "right" ? "justify-end" : ""
           }`}
         >
           <span>{label}</span>
           <span
             aria-hidden="true"
-            className={`transition-opacity ${
+            className={`transition-opacity duration-150 ${
               isSorted ? "opacity-100 font-bold text-primary" : "opacity-0 group-hover/th:opacity-100 group-focus-visible/th:opacity-100 text-secondary"
             }`}
           >
@@ -62,19 +62,19 @@ export function VaultsTable({
   };
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border-subtle">
+    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
       <table className="w-full min-w-[960px] border-collapse text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="bg-surface-muted text-xs font-semibold text-secondary">
+        <thead className="border-b border-border bg-surface-muted/70 text-xs font-medium text-secondary">
           <tr>
             {sortableTh("vault", "Vault")}
             {sortableTh("deposits", "Deposits")}
             {sortableTh("liquidity", "Liquidity")}
-            <th scope="col" className="px-5 py-4">
+            <th scope="col" className="px-4 py-3 font-medium">
               Exposure
             </th>
             {sortableTh("curator", "Curator")}
-            <th scope="col" className="px-5 py-4">
+            <th scope="col" className="px-4 py-3 font-medium">
               Risk
             </th>
             {sortableTh("apy", "APY", "right")}
@@ -83,7 +83,7 @@ export function VaultsTable({
         <tbody aria-live="polite" aria-busy={isLoading}>
           {isLoading && (
             <tr>
-              <td colSpan={COLUMN_COUNT} className="px-5 py-12 text-center text-secondary">
+              <td colSpan={COLUMN_COUNT} className="px-4 py-12 text-center text-secondary">
                 <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2" />
                 <p>Loading vault opportunities…</p>
               </td>
@@ -91,7 +91,7 @@ export function VaultsTable({
           )}
           {isError && (
             <tr>
-              <td colSpan={COLUMN_COUNT} className="px-5 py-12 text-center">
+              <td colSpan={COLUMN_COUNT} className="px-4 py-12 text-center">
                 <p className="font-medium text-primary">
                   Vault opportunities are unavailable
                 </p>
@@ -101,7 +101,7 @@ export function VaultsTable({
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="mt-4 rounded-full bg-primary px-4 py-2 font-semibold text-white focus:outline-hidden focus:ring-2 focus:ring-accent cursor-pointer"
+                  className="mt-3 rounded-md bg-brand-black px-3.5 py-1.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
                 >
                   Retry
                 </button>
@@ -110,7 +110,7 @@ export function VaultsTable({
           )}
           {!isLoading && !isError && vaults.length === 0 && (
             <tr>
-              <td colSpan={COLUMN_COUNT} className="px-5 py-12 text-center text-secondary">
+              <td colSpan={COLUMN_COUNT} className="px-4 py-12 text-center text-secondary">
                 {emptyMessage}
               </td>
             </tr>

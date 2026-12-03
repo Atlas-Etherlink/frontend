@@ -161,7 +161,7 @@ describe("Vault Detail Page", () => {
     expect(screen.getByText("Not enabled yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /deposit/i })).not.toBeInTheDocument();
     // The rail summarizes risk before the (closed) deposit card.
-    const rail = screen.getByRole("complementary", { name: "Deposit" });
+    const rail = screen.getByRole("complementary", { name: "Deposit and withdraw" });
     expect(rail.textContent!.indexOf("risk warnings")).toBeLessThan(rail.textContent!.indexOf("Closed"));
   });
 

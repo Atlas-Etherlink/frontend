@@ -28,7 +28,7 @@ export function VaultOverviewSection({ vault, query, supported }: { vault: Vault
           return (
             <>
               {assetMismatch && (
-                <p role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
                   The on-chain asset does not match the Atlas registry. Treat this vault as unverified.
                 </p>
               )}
@@ -118,7 +118,7 @@ export function VaultStrategySection({ query, supported }: { query: Query; suppo
 
 export function BlockTag({ block }: { block: bigint }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs text-secondary tabular-nums">
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2 py-0.5 text-xs text-secondary tabular-nums">
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-positive" />
       On-chain at block {block.toLocaleString("en-US")}
     </span>
