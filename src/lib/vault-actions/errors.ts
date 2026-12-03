@@ -81,7 +81,7 @@ export function classifyTxError(error: unknown): ClassifiedTxError {
   if (error instanceof AssetMismatchError) {
     return {
       kind: "asset-mismatch",
-      message: "This vault's on-chain asset doesn't match the Atlas registry. Deposits are blocked for safety.",
+      message: "This vault's on-chain asset doesn't match the Atlas registry. Transactions are blocked for safety.",
     };
   }
   if (error instanceof ReplacedTransactionError) {
@@ -95,7 +95,7 @@ export function classifyTxError(error: unknown): ClassifiedTxError {
     };
   }
   if (error instanceof RevertedReceiptError) {
-    return { kind: "reverted", message: "The transaction failed on chain. Your funds stayed in your wallet.", hash: error.hash };
+    return { kind: "reverted", message: "The transaction failed on chain. Nothing moved.", hash: error.hash };
   }
   if (error instanceof WaitForTransactionReceiptTimeoutError) {
     return {

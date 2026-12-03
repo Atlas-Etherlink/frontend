@@ -37,7 +37,7 @@ export function VaultRiskPanel({
       {warnings.length > 0 ? (
         <ul className="space-y-2" aria-label="Risk warnings">
           {warnings.map((code) => (
-            <li key={code} className="flex gap-2.5 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950">
+            <li key={code} className="flex gap-2.5 rounded-md border border-amber-200/80 bg-amber-50 px-3 py-2 text-sm text-amber-950">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600">
                 <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
               </svg>
@@ -51,7 +51,7 @@ export function VaultRiskPanel({
         </p>
       )}
 
-      <dl className="mt-5 grid gap-3 rounded-2xl bg-surface-muted p-4 text-xs text-secondary sm:grid-cols-3">
+      <dl className="mt-5 grid gap-4 border-y border-border-subtle py-3.5 text-xs text-secondary sm:grid-cols-3">
         <div>
           <dt className="font-medium">Atlas review</dt>
           <dd className="mt-0.5 text-sm text-primary">{vault.review ? `Approved ${vault.review.reviewed_at}` : "Unavailable"}</dd>
@@ -135,7 +135,7 @@ function Governance({ chainId, state: s }: { chainId: number; state: VaultOnchai
         ]}
       />
       <div className="mt-4">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted">Pending changes</h4>
+        <h4 className="text-xs font-semibold text-secondary">Pending changes</h4>
         {pending.length > 0 ? (
           <div className="mt-1">
             <FactList items={pending} />

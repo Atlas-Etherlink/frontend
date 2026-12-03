@@ -20,7 +20,7 @@ function NetworkIcon({
 }) {
   if (chainId === 42793 || network?.toLowerCase().includes("etherlink")) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary border border-border-subtle shadow-2xs">
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary">
         <img src="/tokens/etherlink.svg" alt="Etherlink" className="h-3.5 w-3.5 object-contain" />
         <span>Etherlink</span>
       </span>
@@ -29,15 +29,15 @@ function NetworkIcon({
 
   if (chainId === 8453 || network?.toLowerCase().includes("base")) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary border border-border-subtle shadow-2xs">
-        <span className="h-3 w-3 rounded-full bg-[#0052FF]" />
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary">
+        <span className="h-2.5 w-2.5 rounded-full bg-[#0052FF]" />
         <span>Base</span>
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary border border-border-subtle shadow-2xs">
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary">
       <svg viewBox="0 0 32 32" className="h-3.5 w-3.5">
         <path d="M16 4L9 16.22l7 3.35 7-3.35L16 4z" fill="#343434" />
         <path d="M16 21.97v6.03L23 17.62 16 21.97z" fill="#343434" />
@@ -61,11 +61,10 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
 
   return (
     <div className="space-y-4">
-      {/* Top Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-secondary font-medium">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm font-medium text-secondary">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 transition-colors duration-150 hover:text-primary"
         >
           <svg
             width="16"
@@ -82,49 +81,42 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
           </svg>
           <span>Vaults</span>
         </Link>
-        <span className="text-secondary/50 font-normal">/</span>
-        <span className="text-primary font-semibold truncate max-w-xs sm:max-w-md">{vaultName}</span>
+        <span className="font-normal text-secondary/50">/</span>
+        <span className="max-w-xs truncate font-semibold text-primary sm:max-w-md">{vaultName}</span>
       </nav>
 
-      {/* Main Header Container Card */}
-      <div className="rounded-3xl border border-border/80 bg-surface p-6 sm:p-8 shadow-pill backdrop-blur-xs">
-        {/* Top Info Row */}
-        <div className="flex flex-col sm:flex-row sm:items-start gap-5">
-          {/* Large Token Logo */}
+      <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div className="shrink-0">
             <TokenIcon
               symbol={assetSymbol}
               vaultName={vaultName}
-              className="h-16 w-16 sm:h-20 sm:w-20"
+              className="h-10 w-10 sm:h-12 sm:w-12"
             />
           </div>
 
-          {/* Title & Metadata Badges */}
-          <div className="flex-1 min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl tracking-tight text-primary font-normal">
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
                 {vaultName}
               </h1>
               <RiskTierBadge tier={vault.risk_tier} />
               {vault.version === "v2" && (
-                <span className="rounded-full bg-blue-600 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-white shadow-2xs">
+                <span className="rounded border border-blue-200 bg-accent-light px-2 py-0.5 text-xs font-semibold text-accent">
                   V2
                 </span>
               )}
             </div>
 
-            {/* Badges Row */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
-              <span className="inline-flex items-center rounded-full bg-surface-muted px-3 py-1 border border-border-subtle">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1">
                 <AddressLink address={vault.vault_address} chainId={vault.chain_id} label="Vault" />
               </span>
 
-              {/* Chain Network Badge */}
               <NetworkIcon chainId={vault.chain_id} network={vault.chain_network} />
 
-              {/* Curator Badge */}
               {curator.known && (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 font-medium text-primary border border-border-subtle shadow-2xs">
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1 font-medium text-primary">
                 {curator.image ? (
                   <img
                     src={curator.image}
@@ -132,7 +124,7 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
                     className="h-3.5 w-3.5 rounded-full object-contain"
                   />
                 ) : (
-                  <span className="h-3.5 w-3.5 rounded-full bg-primary/20 flex items-center justify-center text-[9px]">
+                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary/15 text-[9px]">
                     {curator.name.charAt(0)}
                   </span>
                 )}
@@ -140,24 +132,20 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
               </div>
               )}
 
-              {/* Asset Badge */}
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 font-medium text-primary border border-border-subtle shadow-2xs">
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1 font-medium text-primary">
                 <TokenIcon symbol={assetSymbol} className="h-3.5 w-3.5" />
                 <span>{assetSymbol}</span>
               </div>
             </div>
 
-            {/* Vault Description */}
-            <p className="text-sm sm:text-base text-secondary leading-relaxed pt-1">
+            <p className="text-sm leading-relaxed text-secondary">
               {description}
             </p>
           </div>
         </div>
 
-        {/* Divider */}
-        <hr className="my-6 sm:my-8 border-border-subtle" />
+        <hr className="my-5 border-border-subtle" />
 
-        {/* Bottom 4-Column Metric Grid */}
         <VaultDetailMetrics vault={vault} onchain={onchain} />
       </div>
     </div>

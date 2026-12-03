@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acknowledgementKey, hasAcknowledged, recordAcknowledgement } from "@/lib/vault-actions";
-import { parseWalletChainId } from "./useDepositFlow";
+import { parseWalletChainId } from "./useTxWallet";
 
 describe("parseWalletChainId", () => {
   it("reads CAIP-2 and plain chain ids", () => {

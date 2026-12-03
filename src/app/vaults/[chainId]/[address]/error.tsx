@@ -14,7 +14,7 @@ export default function VaultDetailError({
   }, [error]);
 
   return (
-    <div className="rounded-3xl border border-border bg-surface p-8 text-center shadow-pill">
+    <div className="rounded-lg border border-border bg-surface p-6 text-center">
       <p className="font-medium text-primary">Failed to load vault details</p>
       <p className="mt-1 text-sm text-secondary">
         {error.message || "An unexpected error occurred while loading this vault."}
@@ -22,7 +22,7 @@ export default function VaultDetailError({
       <button
         type="button"
         onClick={() => reset()}
-        className="mt-4 rounded-full bg-primary px-5 py-2 font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+        className="mt-4 rounded-md bg-brand-black px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover cursor-pointer"
       >
         Retry
       </button>

@@ -7,7 +7,7 @@ export function TestnetPanel({ network }: { network: AtlasNetwork }) {
   return (
     <section
       aria-labelledby="testnet-heading"
-      className="space-y-4 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-amber-900"
+      className="space-y-4 rounded-lg border border-amber-200 bg-amber-50 p-5 text-amber-900"
     >
       <h2 id="testnet-heading" className="text-lg font-semibold">
         {network.label} (testnet): no approved vaults

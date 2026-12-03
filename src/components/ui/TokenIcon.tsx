@@ -35,7 +35,7 @@ export function TokenIcon({
       src={logoSrc}
       alt={alt ?? symbol}
       onError={() => setError(true)}
-      className={`shrink-0 object-contain rounded-full shadow-2xs ${className}`}
+      className={`shrink-0 object-contain rounded-full ${className}`}
     />
   );
 }

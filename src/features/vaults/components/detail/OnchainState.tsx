@@ -29,7 +29,7 @@ export function OnchainState({
 }) {
   if (!supported) {
     return (
-      <p className="rounded-2xl bg-surface-muted px-4 py-3 text-sm text-secondary">
+      <p className="rounded-md bg-surface-muted px-3.5 py-2.5 text-sm text-secondary">
         On-chain detail is only available for Morpho V1.1 vaults on Tezos X mainnet.
       </p>
     );
@@ -46,7 +46,7 @@ export function OnchainState({
   if (query.isError || !query.data) {
     const identity = query.error instanceof VaultIdentityError;
     return (
-      <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
         <p className="font-semibold">
           {identity ? "This vault failed an identity check." : "On-chain data is unavailable right now."}
         </p>

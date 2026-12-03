@@ -5,22 +5,20 @@ import { usePathname } from "next/navigation";
 import React from "react";
 
 export function NavLinks() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/";
 
-  const isMarkets = pathname === "/" || pathname === "/markets";
-  const isPortfolio = pathname === "/portfolio";
+  const isPortfolio = pathname.startsWith("/portfolio");
+  const isMarkets = pathname === "/" || pathname.startsWith("/markets") || pathname.startsWith("/vaults");
 
   return (
-    <nav
-      className="inline-flex items-center p-1 rounded-full bg-surface-muted border border-border-subtle"
-      aria-label="Main Navigation"
-    >
+    <nav className="inline-flex items-center gap-1" aria-label="Main Navigation">
       <Link
         href="/"
-        className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition ${
+        aria-current={isMarkets ? "page" : undefined}
+        className={`inline-flex h-14 items-center gap-1.5 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${
           isMarkets
-            ? "bg-surface text-primary shadow-pill"
-            : "text-secondary hover:text-primary"
+            ? "border-primary text-primary"
+            : "border-transparent text-secondary hover:text-primary"
         }`}
       >
         <svg
@@ -32,6 +30,7 @@ export function NavLinks() {
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
           <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
@@ -43,10 +42,11 @@ export function NavLinks() {
 
       <Link
         href="/portfolio"
-        className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition ${
+        aria-current={isPortfolio ? "page" : undefined}
+        className={`inline-flex h-14 items-center gap-1.5 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${
           isPortfolio
-            ? "bg-surface text-primary shadow-pill"
-            : "text-secondary hover:text-primary"
+            ? "border-primary text-primary"
+            : "border-transparent text-secondary hover:text-primary"
         }`}
       >
         <svg
@@ -58,6 +58,7 @@ export function NavLinks() {
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           <rect width="18" height="14" x="3" y="5" rx="2" />
           <path d="M3 10h18" />

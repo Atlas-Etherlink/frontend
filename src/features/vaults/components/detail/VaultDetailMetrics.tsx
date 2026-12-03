@@ -62,56 +62,56 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
   const liquidity = onchain ? tokenAmount(onchain.liquidAssets) : formatUsdOrUnavailable(vault.metrics.liquidity_usd);
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-border-subtle">
+    <div className="grid grid-cols-2 gap-5 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-border-subtle">
       {/* Column 1: Total Deposits */}
-      <div className="lg:pr-6 flex flex-col justify-between">
-        <span className="text-xs sm:text-sm font-medium text-secondary">
+      <div className="flex flex-col justify-between lg:pr-6">
+        <span className="text-xs font-medium text-secondary sm:text-sm">
           Total Deposits
         </span>
-        <div className="mt-2">
-          <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
+        <div className="mt-1.5">
+          <span className="text-xl font-semibold tracking-tight text-primary tabular-nums sm:text-2xl">
             {deposits}
           </span>
         </div>
       </div>
 
       {/* Column 2: Liquidity */}
-      <div className="lg:px-6 flex flex-col justify-between">
-        <div className="flex items-center gap-1 text-xs sm:text-sm font-medium text-secondary">
+      <div className="flex flex-col justify-between lg:px-6">
+        <div className="flex items-center gap-1 text-xs font-medium text-secondary sm:text-sm">
           <span>Withdrawable now</span>
           <span
-            className="cursor-help opacity-60 hover:opacity-100 transition-opacity"
+            className="cursor-help opacity-60 transition-opacity duration-150 hover:opacity-100"
             title="Assets that can be withdrawn from the vault right now"
           >
             ⓘ
           </span>
         </div>
-        <div className="mt-2">
-          <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
+        <div className="mt-1.5">
+          <span className="text-xl font-semibold tracking-tight text-primary tabular-nums sm:text-2xl">
             {liquidity}
           </span>
         </div>
       </div>
 
       {/* Column 3: Exposure */}
-      <div className="lg:px-6 flex flex-col justify-between">
-        <span className="text-xs sm:text-sm font-medium text-secondary">
+      <div className="flex flex-col justify-between lg:px-6">
+        <span className="text-xs font-medium text-secondary sm:text-sm">
           Exposure
         </span>
-        <div className="mt-2">
+        <div className="mt-1.5">
           {exposures.length > 0 ? (
             <>
-              <div className="flex -space-x-2 overflow-hidden items-center py-1">
+              <div className="flex items-center -space-x-1.5 overflow-hidden py-0.5">
                 {exposures.map((tokenSym) => (
-                  <div key={tokenSym} className="ring-2 ring-surface rounded-full shadow-2xs" title={tokenSym}>
-                    <TokenIcon symbol={tokenSym} className="h-8 w-8 sm:h-9 sm:w-9" />
+                  <div key={tokenSym} className="rounded-full ring-2 ring-surface" title={tokenSym}>
+                    <TokenIcon symbol={tokenSym} className="h-6 w-6" />
                   </div>
                 ))}
               </div>
-              <p className="mt-1 text-xs text-secondary font-medium">{exposures.join(", ")}</p>
+              <p className="mt-1 text-xs font-medium text-secondary">{exposures.join(", ")}</p>
             </>
           ) : (
-            <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight">
+            <span className="text-xl font-semibold tracking-tight text-primary sm:text-2xl">
               Unavailable
             </span>
           )}
@@ -119,20 +119,20 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
       </div>
 
       {/* Column 4: Net APY */}
-      <div className="lg:pl-6 flex flex-col justify-between relative">
-        <div className="flex items-center gap-1 text-xs sm:text-sm font-medium text-secondary">
+      <div className="relative flex flex-col justify-between lg:pl-6">
+        <div className="flex items-center gap-1 text-xs font-medium text-secondary sm:text-sm">
           <span>Net APY</span>
           <span
-            className="cursor-help opacity-60 hover:opacity-100 transition-opacity"
+            className="cursor-help opacity-60 transition-opacity duration-150 hover:opacity-100"
             title="Net annualized yield as reported by the data source; unavailable when not verified"
           >
             ⓘ
           </span>
         </div>
 
-        <div className="mt-2">
+        <div className="mt-1.5">
           <div className="flex items-center gap-2">
-            <span className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-primary tracking-tight tabular-nums">
+            <span className="text-xl font-semibold tracking-tight text-primary tabular-nums sm:text-2xl">
               {formatApy(netApy)}
             </span>
             {hasRewards && (
@@ -142,25 +142,24 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
               onBlur={() => setShowRewardsTooltip(false)}
               onMouseEnter={() => setShowRewardsTooltip(true)}
               onMouseLeave={() => setShowRewardsTooltip(false)}
-              className="text-blue-500 hover:text-blue-600 transition-colors focus:outline-none cursor-pointer"
+              className="text-blue-500 transition-colors duration-150 hover:text-blue-600 focus:outline-none cursor-pointer"
               aria-label="Rewards details"
             >
-              <SparkleIcon className="h-5 w-5" />
+              <SparkleIcon className="h-4 w-4" />
             </button>
             )}
           </div>
 
           {vault.metrics.has_rewards === true && (
-            <p className="mt-1 text-xs text-secondary font-medium flex items-center gap-1">
+            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-secondary">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-blue-600" />
               Rewards reported by Morpho API
             </p>
           )}
         </div>
 
-        {/* APY Breakdown Tooltip Popover */}
         {hasRewards && showRewardsTooltip && (
-          <div className="absolute right-0 bottom-full mb-3 z-30 w-64 rounded-2xl border border-border bg-surface p-4 shadow-xl text-xs space-y-2 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute right-0 bottom-full z-30 mb-2 w-60 space-y-2 rounded-lg border border-border bg-surface p-3.5 text-xs shadow-popover">
             <div className="flex items-center justify-between border-b border-border-subtle pb-2 font-semibold text-primary">
               <span className="flex items-center gap-1.5">
                 <MorphoLogo className="h-4 w-4 rounded-full" />
@@ -169,15 +168,15 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
             </div>
             <div className="flex justify-between text-secondary">
               <span>Base Yield:</span>
-              <span className="font-mono text-primary font-medium">{formatApy(nativeApy)}</span>
+              <span className="font-mono font-medium text-primary">{formatApy(nativeApy)}</span>
             </div>
             <div className="flex justify-between text-secondary">
               <span>Rewards APR:</span>
-              <span className="font-mono text-blue-600 font-medium">{formatApy(rewardsApr)}</span>
+              <span className="font-mono font-medium text-blue-600">{formatApy(rewardsApr)}</span>
             </div>
             <div className="flex justify-between border-t border-border-subtle pt-2 font-semibold text-primary">
               <span>Net APY:</span>
-              <span className="font-mono text-primary font-medium">{formatApy(netApy)}</span>
+              <span className="font-mono font-medium text-primary">{formatApy(netApy)}</span>
             </div>
           </div>
         )}

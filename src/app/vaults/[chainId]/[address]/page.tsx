@@ -34,13 +34,13 @@ export default function VaultDetailPage() {
 
   if (vaultsQuery.isError) {
     return (
-      <div className="rounded-3xl border border-border bg-surface p-8 text-center shadow-pill">
+      <div className="rounded-lg border border-border bg-surface p-6 text-center">
         <p className="font-medium text-primary">Vault opportunities are currently unavailable</p>
         <p className="mt-1 text-sm text-secondary">Please retry when the read-only data service is reachable.</p>
         <button
           type="button"
           onClick={() => vaultsQuery.refetch()}
-          className="mt-4 rounded-full bg-primary px-5 py-2 font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+          className="mt-4 rounded-md bg-brand-black px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover cursor-pointer"
         >
           Retry
         </button>
@@ -51,14 +51,14 @@ export default function VaultDetailPage() {
   if (!vault) {
     // Only approved, verified vaults have detail pages; never render placeholder data.
     return (
-      <div className="rounded-3xl border border-border bg-surface p-8 text-center shadow-pill">
+      <div className="rounded-lg border border-border bg-surface p-6 text-center">
         <h1 className="font-medium text-primary">Vault not found</h1>
         <p className="mt-1 text-sm text-secondary">
           This address is not an approved Atlas vault on this network.
         </p>
         <Link
           href="/"
-          className="mt-4 inline-block rounded-full bg-primary px-5 py-2 font-semibold text-white transition-opacity hover:opacity-90"
+          className="mt-4 inline-block rounded-md bg-brand-black px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover"
         >
           Back to vaults
         </Link>

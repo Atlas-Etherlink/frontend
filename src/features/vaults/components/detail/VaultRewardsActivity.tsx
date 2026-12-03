@@ -19,7 +19,7 @@ export function VaultRewardsSection({ vault }: { vault: VaultOpportunity }) {
           ))}
         </ul>
       ) : (
-        <p className="rounded-2xl bg-surface-muted px-4 py-3 text-sm text-secondary text-pretty">
+        <p className="text-sm text-secondary text-pretty">
           No verified reward campaigns for this vault. Atlas does not show rewards on Tezos X until the campaign data is
           checked, so any external incentives are not included here.
         </p>
@@ -32,7 +32,7 @@ export function VaultActivitySection({ vault }: { vault: VaultOpportunity }) {
   const url = explorerAddressUrl(vault.chain_id, vault.vault_address);
   return (
     <DetailSection id="activity" title="Activity" description="Deposits, withdrawals, and configuration changes.">
-      <p className="rounded-2xl bg-surface-muted px-4 py-3 text-sm text-secondary text-pretty">
+      <p className="text-sm text-secondary text-pretty">
         Activity history is not indexed for Tezos X yet.{" "}
         {url && (
           <a

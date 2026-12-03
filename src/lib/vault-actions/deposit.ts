@@ -3,16 +3,13 @@ import {
   erc4626Abi,
   getAddress,
   isAddressEqual,
-  type Account,
   type Address,
-  type Chain,
   type Hash,
   type PublicClient,
   type TransactionReceipt,
-  type Transport,
-  type WalletClient,
 } from "viem";
-import { AssetMismatchError, ReplacedTransactionError, RevertedReceiptError, WrongNetworkError } from "./errors";
+import { AssetMismatchError } from "./errors";
+import { assertChain, waitForSuccess, type TxPhase, type TxProgress, type TxStep, type TxWalletClient } from "./tx";
 
 /** Wallet and vault state read right before a deposit. All amounts are base units. */
 export interface DepositContext {
@@ -96,18 +93,13 @@ export function previewDepositShares(client: PublicClient, vault: Address, amoun
   return client.readContract({ address: getAddress(vault), abi: erc4626Abi, functionName: "previewDeposit", args: [amount] });
 }
 
-export type DepositStep = "approve" | "deposit";
-export type DepositPhase = "simulating" | "signing" | "pending";
-
-export interface DepositProgress {
-  step: DepositStep;
-  phase: DepositPhase;
-  hash?: Hash;
-}
+export type DepositStep = Extract<TxStep, "approve" | "deposit">;
+export type DepositPhase = TxPhase;
+export type DepositProgress = TxProgress;
 
 export interface ExecuteDepositParams {
   publicClient: PublicClient;
-  walletClient: WalletClient<Transport, Chain | undefined, Account>;
+  walletClient: TxWalletClient;
   chainId: number;
   vault: Address;
   asset: Address;
@@ -122,28 +114,6 @@ export interface DepositResult {
   approveHash?: Hash | undefined;
   depositHash: Hash;
   receipt: TransactionReceipt;
-}
-
-async function assertChain(walletClient: ExecuteDepositParams["walletClient"], chainId: number) {
-  const actual = await walletClient.getChainId();
-  if (actual !== chainId) throw new WrongNetworkError(actual, chainId);
-}
-
-async function waitForSuccess(publicClient: PublicClient, hash: Hash, timeoutMs: number): Promise<TransactionReceipt> {
-  let replacement: { reason: "cancelled" | "replaced" | "repriced"; hash: Hash } | undefined;
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash,
-    timeout: timeoutMs,
-    onReplaced: (r) => {
-      replacement = { reason: r.reason, hash: r.transaction.hash };
-    },
-  });
-  // A repriced (sped-up) transaction is the same call with more gas; anything else is a different call.
-  if (replacement && replacement.reason !== "repriced") {
-    throw new ReplacedTransactionError(replacement.reason, replacement.hash);
-  }
-  if (receipt.status !== "success") throw new RevertedReceiptError(receipt.transactionHash);
-  return receipt;
 }
 
 /**

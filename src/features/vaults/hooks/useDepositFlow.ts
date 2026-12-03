@@ -1,11 +1,9 @@
 "use client";
 
-import { usePrivy, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { createWalletClient, custom, getAddress, type Address, type Hash } from "viem";
+import { getAddress, type Hash } from "viem";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
-import { etherlinkMainnet } from "@/lib/chain-config/etherlink";
 import { getMainnetClient } from "@/lib/chain-config/public-client";
 import {
   classifyTxError,
@@ -21,6 +19,7 @@ import {
 } from "@/lib/vault-actions";
 import type { VaultOpportunity } from "../types";
 import { canDeposit } from "../utils/risk";
+import { useTxWallet } from "./useTxWallet";
 
 export type DepositFlowStatus =
   | { kind: "idle" }
@@ -28,32 +27,14 @@ export type DepositFlowStatus =
   | { kind: "success"; hash: Hash; amount: bigint }
   | { kind: "error"; error: ClassifiedTxError };
 
-/** Privy reports chains as "eip155:42793". */
-export function parseWalletChainId(chainId: string | undefined): number | undefined {
-  if (!chainId) return undefined;
-  const value = Number(chainId.split(":").pop());
-  return Number.isInteger(value) ? value : undefined;
-}
-
-function pickWallet(wallets: ConnectedWallet[], preferred: string | undefined): ConnectedWallet | undefined {
-  if (preferred) {
-    const match = wallets.find((w) => w.address.toLowerCase() === preferred.toLowerCase());
-    if (match) return match;
-  }
-  return wallets[0];
-}
-
 /**
  * Deposit state for one vault. Only reads or writes when the registry enables deposits for the vault
  * and the vault is on Tezos X mainnet.
  */
 export function useDepositFlow(vault: VaultOpportunity) {
-  const { ready, authenticated, login, user } = usePrivy();
-  const { wallets } = useWallets();
+  const txWallet = useTxWallet();
+  const { account } = txWallet;
   const queryClient = useQueryClient();
-  const wallet = authenticated ? pickWallet(wallets, user?.wallet?.address) : undefined;
-  const account: Address | undefined = wallet ? getAddress(wallet.address) : undefined;
-  const walletChainId = parseWalletChainId(wallet?.chainId);
   const enabled = canDeposit(vault) && vault.chain_id === ETHERLINK_CHAIN_ID;
   const vaultAddress = getAddress(vault.vault_address);
 
@@ -94,20 +75,18 @@ export function useDepositFlow(vault: VaultOpportunity) {
   const running = status.kind === "running";
 
   const switchNetwork = async () => {
-    if (!wallet) return;
     try {
-      await wallet.switchChain(ETHERLINK_CHAIN_ID);
+      await txWallet.switchNetwork();
     } catch (error) {
       setStatus({ kind: "error", error: classifyTxError(error) });
     }
   };
 
   const submit = async () => {
-    if (!wallet || !account || !context.data || amount === null || !plan?.ok || !acknowledged || running) return;
+    if (!account || !context.data || amount === null || !plan?.ok || !acknowledged || running) return;
     setStatus({ kind: "running", progress: { step: plan.needsApproval ? "approve" : "deposit", phase: "simulating" } });
     try {
-      const provider = await wallet.getEthereumProvider();
-      const walletClient = createWalletClient({ account, chain: etherlinkMainnet, transport: custom(provider) });
+      const walletClient = await txWallet.getWalletClient();
       const result = await executeDeposit({
         publicClient: getMainnetClient(),
         walletClient,
@@ -126,6 +105,7 @@ export function useDepositFlow(vault: VaultOpportunity) {
       // Refresh balances, allowance, shares, and vault state whatever happened: an approval may have landed.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["atlas", "deposit-context"] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas", "withdraw-context"] }),
         queryClient.invalidateQueries({ queryKey: ["atlas", "vault-onchain"] }),
       ]);
     }
@@ -133,11 +113,11 @@ export function useDepositFlow(vault: VaultOpportunity) {
 
   return {
     enabled,
-    ready,
-    authenticated,
-    login,
+    ready: txWallet.ready,
+    authenticated: txWallet.authenticated,
+    login: txWallet.login,
     account,
-    wrongNetwork: walletChainId !== undefined && walletChainId !== ETHERLINK_CHAIN_ID,
+    wrongNetwork: txWallet.wrongNetwork,
     switchNetwork,
     context,
     input,

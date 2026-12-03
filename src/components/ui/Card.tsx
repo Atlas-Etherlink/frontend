@@ -11,13 +11,13 @@ export function Card({
   children,
   ...props
 }: CardProps) {
-  const baseStyles = "rounded-3xl border border-border transition";
+  const baseStyles = "rounded-lg border border-border transition-colors duration-150";
 
   const variants = {
-    default: "bg-surface shadow-pill",
-    surface: "bg-surface-secondary/40",
+    default: "bg-surface",
+    surface: "bg-surface-muted",
     interactive:
-      "bg-surface shadow-pill hover:border-primary/20 hover:shadow-lg hover:-translate-y-0.5",
+      "bg-surface hover:border-primary/30",
   };
 
   return (

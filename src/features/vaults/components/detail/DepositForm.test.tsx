@@ -76,7 +76,7 @@ describe("DepositFormView", () => {
         chainId={42793}
       />,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(/Deposits are blocked for safety/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Transactions are blocked for safety/);
   });
 
   it("shows the balance and fills Max with the exact balance", () => {
