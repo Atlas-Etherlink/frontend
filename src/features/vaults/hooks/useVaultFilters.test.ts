@@ -40,4 +40,22 @@ describe("useVaultFilters", () => {
     expect(result.current.sortedVaults.map((v) => v.name)).toEqual(["b"]);
     expect(result.current.currentPage).toBe(1);
   });
+
+  it("filters by pool version (v1.1, v2, midnight) and resets to page 1", () => {
+    const mixed = [
+      vault("v11", { version: "v1.1", net_apy: 0.04 }),
+      vault("v2pool", { version: "v2", net_apy: 0.06 }),
+      vault("mid", { version: "midnight", net_apy: 0.07 }),
+    ];
+    const { result } = renderHook(() => useVaultFilters(mixed));
+    act(() => result.current.setVersionFilter("v1.1"));
+    expect(result.current.sortedVaults.map((v) => v.name)).toEqual(["v11"]);
+    act(() => result.current.setVersionFilter("v2"));
+    expect(result.current.sortedVaults.map((v) => v.name)).toEqual(["v2pool"]);
+    act(() => result.current.setVersionFilter("midnight"));
+    expect(result.current.sortedVaults.map((v) => v.name)).toEqual(["mid"]);
+    act(() => result.current.setVersionFilter(""));
+    expect(result.current.sortedVaults).toHaveLength(3);
+    expect(result.current.currentPage).toBe(1);
+  });
 });

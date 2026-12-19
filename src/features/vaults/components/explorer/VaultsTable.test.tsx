@@ -49,6 +49,19 @@ describe("VaultsTable", () => {
     render(<VaultsTable {...base} vaults={[nullVault]} onSort={vi.fn()} />);
     expect(screen.getAllByText("Unavailable").length).toBeGreaterThanOrEqual(4);
     expect(screen.getByRole("link", { name: "Null Vault" })).toHaveAttribute("href", "/vaults/42793/0xabc");
+    expect(screen.getByText("V1.1")).toBeInTheDocument();
     expect(screen.getByText(/Updated Unavailable/)).toBeInTheDocument();
+  });
+
+  it("renders explicit V1.1, V2, and Midnight version badges", () => {
+    const rows: VaultOpportunity[] = [
+      { ...nullVault, vault_address: "0x1", name: "Etherlink Vault", version: "v1.1" },
+      { ...nullVault, vault_address: "0x2", name: "Base Vault", version: "v2" },
+      { ...nullVault, vault_address: "0x3", name: "Fixed Term Pool", version: "midnight" },
+    ];
+    render(<VaultsTable {...base} vaults={rows} onSort={vi.fn()} />);
+    expect(screen.getByText("V1.1")).toBeInTheDocument();
+    expect(screen.getByText("V2")).toBeInTheDocument();
+    expect(screen.getByText("Midnight")).toBeInTheDocument();
   });
 });

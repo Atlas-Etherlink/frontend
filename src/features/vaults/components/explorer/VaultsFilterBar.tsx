@@ -3,9 +3,16 @@
 import React from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { TokenIcon } from "@/components/ui/TokenIcon";
-import type { RiskTier } from "../../types";
+import type { PoolVersionFilter, RiskTier } from "../../types";
 
 type RiskValue = RiskTier | "";
+
+const VERSION_OPTIONS: ReadonlyArray<{ value: PoolVersionFilter; label: string }> = [
+  { value: "", label: "All" },
+  { value: "v1.1", label: "V1.1" },
+  { value: "v2", label: "V2" },
+  { value: "midnight", label: "Midnight" },
+];
 
 const dot = (className: string) => <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${className}`} />;
 
@@ -26,6 +33,8 @@ interface VaultsFilterBarProps {
   onAssetChange?: (asset: string) => void;
   riskFilter?: RiskTier | "";
   onRiskChange?: ((risk: RiskTier | "") => void) | undefined;
+  versionFilter?: PoolVersionFilter;
+  onVersionChange?: ((version: PoolVersionFilter) => void) | undefined;
   /** Shown with a reset control when any filter or search is active. */
   onClearFilters?: (() => void) | undefined;
 }
@@ -40,13 +49,15 @@ export function VaultsFilterBar({
   onAssetChange,
   riskFilter = "",
   onRiskChange,
+  versionFilter = "",
+  onVersionChange,
   onClearFilters,
 }: VaultsFilterBarProps) {
   const assetSelectOptions: ReadonlyArray<SelectOption<string>> = [
     { value: "", label: "All assets", icon: dot("bg-border") },
     ...assetOptions.map((symbol) => ({ value: symbol, label: symbol, icon: <TokenIcon symbol={symbol} className="h-4 w-4" /> })),
   ];
-  const hasActiveFilter = Boolean(query.trim() || assetFilter || riskFilter);
+  const hasActiveFilter = Boolean(query.trim() || assetFilter || riskFilter || versionFilter);
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -63,6 +74,30 @@ export function VaultsFilterBar({
           >
             Clear filters
           </button>
+        )}
+        {onVersionChange && (
+          <div
+            role="group"
+            aria-label="Filter by pool version"
+            className="inline-flex items-center rounded-md border border-border bg-surface p-0.5"
+          >
+            {VERSION_OPTIONS.map((option) => {
+              const active = versionFilter === option.value;
+              return (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onVersionChange(option.value)}
+                  className={`h-8 rounded-md px-2.5 text-xs font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+                    active ? "bg-accent text-white" : "text-secondary hover:bg-surface-muted hover:text-primary"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         )}
         {onAssetChange && assetOptions.length > 0 && (
           <Select label="Filter by asset" value={assetFilter} options={assetSelectOptions} onChange={onAssetChange} align="end" />

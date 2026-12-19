@@ -37,6 +37,7 @@ export const curatorSchema = z
 
 export const riskTierSchema = z.enum(["standard", "elevated", "high"]);
 export const featureFlagSchema = z.enum(["display", "deposit", "withdraw"]);
+export const vaultVersionSchema = z.enum(["v1", "v1.1", "v2", "midnight"]);
 
 export const reviewSchema = z.object({
   status: z.literal("approved"),
@@ -55,7 +56,7 @@ export const verificationSchema = z.object({
 export const vaultSchema = z.object({
   chain_id: z.number().int().positive(),
   vault_address: z.string(),
-  version: z.enum(["v1", "v1.1", "v2"]),
+  version: vaultVersionSchema,
   name: z.string().nullable().optional(),
   symbol: z.string().nullable().optional(),
   asset: assetSchema.optional(),
@@ -101,6 +102,8 @@ export type CuratorInfo = z.infer<typeof curatorSchema>;
 export type VaultOpportunity = z.infer<typeof vaultSchema>;
 export type VaultsEnvelope = z.infer<typeof vaultsEnvelopeSchema>;
 export type RiskTier = z.infer<typeof riskTierSchema>;
+export type VaultVersion = z.infer<typeof vaultVersionSchema>;
+export type PoolVersionFilter = "" | "v1.1" | "v2" | "midnight";
 export type OpportunitiesEnvelope = z.infer<typeof opportunitiesEnvelopeSchema>;
 
 export type SortKey = "vault" | "deposits" | "liquidity" | "curator" | "apy";
