@@ -87,6 +87,19 @@ export function VaultRow({
             <span className="font-semibold text-primary">{vaultName}</span>
           )}
           <PoolVersionBadge version={vault.version} />
+          {vault.version === "v2" && vault.metrics.has_midnight_adapter && (
+            <span
+              title="Vault V2 allocating to fixed-rate Morpho Midnight via MidnightAdapter"
+              className="inline-flex shrink-0 items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-indigo-700"
+            >
+              Midnight Adapter
+            </span>
+          )}
+          {vault.chain_id !== 42793 && (
+            <span className="inline-flex shrink-0 items-center rounded-md border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-secondary">
+              {vault.chain_id === 8453 ? "Base" : vault.chain_id === 1 ? "Ethereum" : `Chain ${vault.chain_id}`}
+            </span>
+          )}
         </div>
       </td>
 
@@ -197,7 +210,8 @@ export function VaultRow({
           )}
         </div>
         <div className="mt-1 text-[11px] font-normal text-secondary">
-          Base {formatApy(nativeApy)}
+          {vault.version === "midnight" ? "Fixed " : "Base "}
+          {formatApy(nativeApy)}
           {hasRewards && <> · Rewards {formatApy(rewardsApr)}</>}
         </div>
         <div className="text-[11px] font-normal text-secondary">

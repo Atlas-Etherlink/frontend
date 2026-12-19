@@ -1,7 +1,9 @@
 import {
   opportunitiesEnvelopeSchema,
+  opportunitySchema,
   vaultsEnvelopeSchema,
   type OpportunitiesEnvelope,
+  type VaultOpportunity,
   type VaultsEnvelope,
 } from "../types";
 
@@ -26,9 +28,24 @@ export async function getVaultOpportunities(): Promise<VaultsEnvelope> {
 }
 
 /**
- * Read-only opportunities on other chains. None are depositable from Tezos X.
+ * External-chain Morpho V2 vaults and Midnight fixed-rate markets.
  */
 export async function getCrossChainOpportunities(): Promise<OpportunitiesEnvelope> {
   const raw = await getJson("/api/opportunities?limit=100", "Cross-chain opportunities are currently unavailable.");
   return opportunitiesEnvelopeSchema.parse(raw);
+}
+
+export async function getCrossChainOpportunityById(
+  chainId: number,
+  identifier: string,
+): Promise<VaultOpportunity | null> {
+  const response = await fetch(`/api/opportunities/${chainId}/${encodeURIComponent(identifier)}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error("Cross-chain opportunity detail is currently unavailable.");
+  }
+  return opportunitySchema.parse(await response.json());
 }

@@ -25,6 +25,10 @@ export const metricsSchema = z.object({
   has_rewards: z.boolean().optional(),
   tvl_usd: nullableNumber.optional(),
   liquidity_usd: nullableNumber.optional(),
+  idle_assets_usd: nullableNumber.optional(),
+  performance_fee: nullableNumber.optional(),
+  management_fee: nullableNumber.optional(),
+  has_midnight_adapter: z.boolean().optional(),
   rewards: z.array(rewardSchema).optional(),
 });
 
@@ -53,10 +57,32 @@ export const verificationSchema = z.object({
   checked_at: z.string(),
 });
 
+export const executionModeSchema = z.enum(["cross_chain_intent", "direct_target_chain", "midnight_action_api"]);
+
+export const midnightCollateralItemSchema = z.object({
+  token: z.string(),
+  symbol: z.string().optional(),
+  decimals: z.number().nullable().optional(),
+  lltv: z.string().nullable().optional(),
+  lltv_ratio: z.number().nullable().optional(),
+  oracle: z.string().nullable().optional(),
+});
+
 export const vaultSchema = z.object({
   chain_id: z.number().int().positive(),
   vault_address: z.string(),
   version: vaultVersionSchema,
+  protocol: z.enum(["morpho", "morpho_midnight"]).optional(),
+  position_kind: z.enum(["erc4626_vault", "fixed_term_market"]).optional(),
+  market_id: z.string().nullable().optional(),
+  midnight_contract: z.string().nullable().optional(),
+  maturity: z.number().int().positive().nullable().optional(),
+  collaterals: z.array(midnightCollateralItemSchema).nullable().optional(),
+  orderbook: z.record(z.string(), z.unknown()).nullable().optional(),
+  execution_modes: z.array(executionModeSchema).optional(),
+  requires_unreviewed_ack: z.boolean().optional(),
+  policy_version: z.string().nullable().optional(),
+  review_status: z.string().optional(),
   name: z.string().nullable().optional(),
   symbol: z.string().nullable().optional(),
   asset: assetSchema.optional(),

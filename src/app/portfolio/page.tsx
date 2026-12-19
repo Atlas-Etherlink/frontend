@@ -8,10 +8,19 @@ import { TestnetPanel } from "@/components/network/TestnetPanel";
 import { AddressLink } from "@/components/ui/AddressLink";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TokenIcon } from "@/components/ui/TokenIcon";
-import { getVaultOpportunities, RiskTierBadge, type VaultOpportunity } from "@/features/vaults";
+import {
+  getCrossChainOpportunities,
+  getVaultOpportunities,
+  MerklRewardsPanel,
+  PoolVersionBadge,
+  RiskTierBadge,
+  type VaultOpportunity,
+} from "@/features/vaults";
 import { useTxWallet } from "@/features/vaults/hooks/useTxWallet";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
+import { chainDisplayName } from "@/lib/chain-config/chains";
 import { getMainnetClient } from "@/lib/chain-config/public-client";
+import { morphoV2Adapter } from "@/lib/protocol-adapters";
 import { shortAddress } from "@/lib/utils/formatters";
 import { formatTokenAmount } from "@/lib/utils/onchain-format";
 import { readWithdrawContext, withdrawableNow, type WithdrawContext } from "@/lib/vault-actions";
@@ -31,6 +40,12 @@ export default function PortfolioPage() {
     queryKey: ["atlas", "vaults", "v1"],
     queryFn: getVaultOpportunities,
     enabled: network.hasApprovedVaults,
+  });
+
+  const crossChainQuery = useQuery({
+    queryKey: ["atlas", "opportunities", "v1"],
+    queryFn: async () => (await getCrossChainOpportunities()) ?? { schema: "atlas.opportunities.v1" as const, items: [], policy_notice: "" },
+    enabled: network.hasApprovedVaults && Boolean(account),
   });
 
   const mainnetVaults = (vaultsQuery.data?.items ?? []).filter(
@@ -59,7 +74,37 @@ export default function PortfolioPage() {
     },
   });
 
-  const positions = positionsQuery.data ?? [];
+  const externalV2Vaults = (crossChainQuery.data?.items ?? []).filter((v) => v.version === "v2").slice(0, 25);
+  const externalV2Keys = externalV2Vaults.map((v) => `${v.chain_id}:${v.vault_address.toLowerCase()}`).join(",");
+
+  const externalPositionsQuery = useQuery({
+    queryKey: ["atlas", "portfolio-v2-positions", "v1", account?.toLowerCase(), externalV2Keys],
+    enabled: network.hasApprovedVaults && Boolean(account) && externalV2Vaults.length > 0,
+    staleTime: 20_000,
+    retry: 0,
+    queryFn: async (): Promise<PortfolioPosition[]> => {
+      const settled = await Promise.allSettled(
+        externalV2Vaults.map(async (vault): Promise<PortfolioPosition> => {
+          const context = await morphoV2Adapter.readWithdrawContext(
+            vault.chain_id,
+            getAddress(vault.vault_address),
+            account!,
+            vault.asset?.address ?? null,
+          );
+          return { vault, context };
+        }),
+      );
+      const active: PortfolioPosition[] = [];
+      for (const r of settled) {
+        if (r.status === "fulfilled" && r.value.context.shareBalance > 0n) {
+          active.push(r.value);
+        }
+      }
+      return active;
+    },
+  });
+
+  const positions = [...(positionsQuery.data ?? []), ...(externalPositionsQuery.data ?? [])];
 
   return (
     <div className="space-y-6">
@@ -196,6 +241,12 @@ export default function PortfolioPage() {
                             >
                               {name}
                             </Link>
+                            <PoolVersionBadge version={vault.version} />
+                            {vault.chain_id !== ETHERLINK_CHAIN_ID && (
+                              <span className="rounded-md border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-secondary">
+                                {chainDisplayName(vault.chain_id)}
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right font-medium text-primary tabular-nums">
@@ -225,6 +276,18 @@ export default function PortfolioPage() {
               </table>
             </div>
           )}
+
+          <section aria-labelledby="portfolio-rewards-heading" className="rounded-lg border border-border bg-surface p-5 space-y-3">
+            <div>
+              <h2 id="portfolio-rewards-heading" className="text-base font-semibold text-primary">
+                Merkl v4 Rewards (Tezos X, Base & Ethereum)
+              </h2>
+              <p className="mt-0.5 text-xs text-secondary">
+                Verified onchain against the canonical Merkl Distributor before every claim signature.
+              </p>
+            </div>
+            <MerklRewardsPanel />
+          </section>
         </div>
       )}
     </div>

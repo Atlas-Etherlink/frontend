@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { baseMainnet, ethereumMainnet } from "@/lib/chain-config/chains";
 import { etherlinkMainnet } from "@/lib/chain-config/etherlink";
 import { etherlinkShadownet, tezosXPreviewnet } from "@/lib/chain-config/networks";
 
@@ -20,7 +21,7 @@ export function Web3Provider({ children }: Web3ProviderProps) {
       appId={privyAppId}
       config={{
         defaultChain: etherlinkMainnet,
-        supportedChains: [etherlinkMainnet, tezosXPreviewnet, etherlinkShadownet],
+        supportedChains: [etherlinkMainnet, baseMainnet, ethereumMainnet, tezosXPreviewnet, etherlinkShadownet],
         appearance: {
           theme: "light",
           accentColor: "#0052FF",
