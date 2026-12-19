@@ -3,6 +3,7 @@
 import React from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { TokenIcon } from "@/components/ui/TokenIcon";
+import { chainDisplayName } from "@/lib/chain-config/chains";
 import type { PoolVersionFilter, RiskTier } from "../../types";
 
 type RiskValue = RiskTier | "";
@@ -35,6 +36,9 @@ interface VaultsFilterBarProps {
   onRiskChange?: ((risk: RiskTier | "") => void) | undefined;
   versionFilter?: PoolVersionFilter;
   onVersionChange?: ((version: PoolVersionFilter) => void) | undefined;
+  chainOptions?: number[];
+  chainFilter?: number | "";
+  onChainChange?: ((chainId: number | "") => void) | undefined;
   /** Shown with a reset control when any filter or search is active. */
   onClearFilters?: (() => void) | undefined;
 }
@@ -51,13 +55,20 @@ export function VaultsFilterBar({
   onRiskChange,
   versionFilter = "",
   onVersionChange,
+  chainOptions = [],
+  chainFilter = "",
+  onChainChange,
   onClearFilters,
 }: VaultsFilterBarProps) {
   const assetSelectOptions: ReadonlyArray<SelectOption<string>> = [
     { value: "", label: "All assets", icon: dot("bg-border") },
     ...assetOptions.map((symbol) => ({ value: symbol, label: symbol, icon: <TokenIcon symbol={symbol} className="h-4 w-4" /> })),
   ];
-  const hasActiveFilter = Boolean(query.trim() || assetFilter || riskFilter || versionFilter);
+  const chainSelectOptions: ReadonlyArray<SelectOption<string>> = [
+    { value: "", label: "All chains", icon: dot("bg-border") },
+    ...chainOptions.map((cid) => ({ value: String(cid), label: chainDisplayName(cid), icon: dot("bg-accent") })),
+  ];
+  const hasActiveFilter = Boolean(query.trim() || assetFilter || riskFilter || versionFilter || chainFilter !== "");
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -98,6 +109,15 @@ export function VaultsFilterBar({
               );
             })}
           </div>
+        )}
+        {onChainChange && chainOptions.length > 1 && (
+          <Select
+            label="Filter by chain"
+            value={chainFilter === "" ? "" : String(chainFilter)}
+            options={chainSelectOptions}
+            onChange={(val) => onChainChange(val === "" ? "" : Number(val))}
+            align="end"
+          />
         )}
         {onAssetChange && assetOptions.length > 0 && (
           <Select label="Filter by asset" value={assetFilter} options={assetSelectOptions} onChange={onAssetChange} align="end" />

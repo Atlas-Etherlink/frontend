@@ -6,10 +6,11 @@ import { getCurator } from "../utils/vault-helpers";
 
 export const ITEMS_PER_PAGE = 5;
 
-function matchesVersionFilter(version: VaultOpportunity["version"], filter: PoolVersionFilter): boolean {
+function matchesVersionFilter(vault: VaultOpportunity, filter: PoolVersionFilter): boolean {
   if (!filter) return true;
-  if (filter === "v1.1") return version === "v1.1" || version === "v1";
-  return version === filter;
+  if (filter === "v1.1") return vault.version === "v1.1" || vault.version === "v1";
+  if (filter === "midnight") return vault.version === "midnight" || vault.metrics.has_midnight_adapter === true;
+  return vault.version === filter;
 }
 
 export function useVaultFilters(vaults: VaultOpportunity[] = []) {
@@ -21,6 +22,7 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
   const [assetFilter, setAssetFilterState] = useState<string>("");
   const [riskFilter, setRiskFilterState] = useState<RiskTier | "">("");
   const [versionFilter, setVersionFilterState] = useState<PoolVersionFilter>("");
+  const [chainFilter, setChainFilterState] = useState<number | "">("");
 
   const setAssetFilter = (value: string) => {
     setAssetFilterState(value);
@@ -34,6 +36,15 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
     setVersionFilterState(value);
     setCurrentPage(1);
   };
+  const setChainFilter = (value: number | "") => {
+    setChainFilterState(value);
+    setCurrentPage(1);
+  };
+
+  const chainOptions = useMemo(
+    () => Array.from(new Set(vaults.map((v) => v.chain_id))).sort((a, b) => a - b),
+    [vaults],
+  );
 
   const assetOptions = useMemo(
     () => Array.from(new Set(vaults.map((v) => v.asset?.symbol).filter((s): s is string => !!s))).sort(),
@@ -59,7 +70,8 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
     return vaults.filter((vault) => {
       if (assetFilter && vault.asset?.symbol !== assetFilter) return false;
       if (riskFilter && vault.risk_tier !== riskFilter) return false;
-      if (!matchesVersionFilter(vault.version, versionFilter)) return false;
+      if (chainFilter !== "" && vault.chain_id !== chainFilter) return false;
+      if (!matchesVersionFilter(vault, versionFilter)) return false;
       const searchable = [
         vault.name,
         vault.symbol,
@@ -74,7 +86,7 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
         .toLowerCase();
       return !lowerQuery || searchable.includes(lowerQuery);
     });
-  }, [query, vaults, assetFilter, riskFilter, versionFilter]);
+  }, [query, vaults, assetFilter, riskFilter, versionFilter, chainFilter]);
 
   const sortedVaults = useMemo(() => {
     const dir = sortDirection === "asc" ? 1 : -1;
@@ -129,6 +141,9 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
     setRiskFilter,
     versionFilter,
     setVersionFilter,
+    chainFilter,
+    setChainFilter,
+    chainOptions,
     assetOptions,
     sortedVaults,
     paginatedVaults,

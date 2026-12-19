@@ -8,6 +8,7 @@ import { TokenIcon } from "@/components/ui/TokenIcon";
 import { shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
 import { getCurator } from "../../utils/vault-helpers";
+import { PoolVersionBadge } from "../PoolVersionBadge";
 import { RiskTierBadge } from "../RiskTierBadge";
 import { VaultDetailMetrics } from "./VaultDetailMetrics";
 
@@ -101,9 +102,10 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
                 {vaultName}
               </h1>
               <RiskTierBadge tier={vault.risk_tier} />
-              {vault.version === "v2" && (
-                <span className="rounded border border-blue-200 bg-accent-light px-2 py-0.5 text-xs font-semibold text-accent">
-                  V2
+              <PoolVersionBadge version={vault.version} />
+              {vault.version === "v2" && vault.metrics.has_midnight_adapter && (
+                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                  Midnight Adapter
                 </span>
               )}
             </div>

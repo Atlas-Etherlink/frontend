@@ -49,6 +49,9 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
     setRiskFilter,
     versionFilter,
     setVersionFilter,
+    chainFilter,
+    setChainFilter,
+    chainOptions,
     assetOptions,
     sortedVaults,
     paginatedVaults,
@@ -69,11 +72,15 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         onRiskChange={isCrossChain ? undefined : setRiskFilter}
         versionFilter={versionFilter}
         onVersionChange={setVersionFilter}
+        chainOptions={isCrossChain ? chainOptions : []}
+        chainFilter={chainFilter}
+        onChainChange={isCrossChain ? setChainFilter : undefined}
         onClearFilters={() => {
           handleSearchChange("");
           setAssetFilter("");
           setRiskFilter("");
           setVersionFilter("");
+          setChainFilter("");
         }}
       />
 
@@ -91,8 +98,9 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
           role="note"
           className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
         >
-          <strong>Not depositable from Tezos X.</strong> These vaults are on other chains and are shown for
-          comparison only. They passed a draft data screen, not an Atlas review.
+          <strong>Not depositable from Tezos X</strong> via direct native ERC-4626 calls. Select any V2 or Midnight pool
+          below to inspect full Morpho risk, fee, and liquidity details, manage positions, or execute an explicit
+          cross-chain solver intent from Tezos X.
         </p>
       )}
 
@@ -104,12 +112,12 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         sortKey={sortKey}
         sortDirection={sortDirection}
         onSort={handleSort}
-        interactive={!isCrossChain}
-        caption={isCrossChain ? "Read-only opportunities on other chains" : "Approved Tezos X vaults"}
+        interactive={true}
+        caption={isCrossChain ? "Cross-chain Morpho V2 and Midnight opportunities" : "Approved Tezos X vaults"}
         emptyMessage={
           versionFilter === "midnight"
-            ? "No Morpho Midnight pools available yet (planned for Phase 3 read-only discovery)."
-            : query || assetFilter || riskFilter || versionFilter
+            ? "No Morpho Midnight pools available in the current snapshot."
+            : query || assetFilter || riskFilter || versionFilter || chainFilter !== ""
               ? "No vaults match the current search and filters."
               : isCrossChain
                 ? "No cross-chain opportunities."
