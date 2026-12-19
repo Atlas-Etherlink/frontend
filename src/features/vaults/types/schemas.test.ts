@@ -69,6 +69,13 @@ describe("vault schemas", () => {
       depositable_from_tezos_x: false,
     };
     expect(opportunitiesEnvelopeSchema.parse({ schema: "atlas.opportunities.v1", items: [row], policy_notice: "x" }).items).toHaveLength(1);
+    expect(
+      opportunitiesEnvelopeSchema.parse({
+        schema: "atlas.opportunities.v1",
+        items: [{ ...row, version: "midnight" }],
+        policy_notice: "x",
+      }).items[0]?.version,
+    ).toBe("midnight");
     expect(() =>
       opportunitiesEnvelopeSchema.parse({
         schema: "atlas.opportunities.v1",

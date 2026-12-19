@@ -47,6 +47,8 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
     setAssetFilter,
     riskFilter,
     setRiskFilter,
+    versionFilter,
+    setVersionFilter,
     assetOptions,
     sortedVaults,
     paginatedVaults,
@@ -65,10 +67,13 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         onAssetChange={setAssetFilter}
         riskFilter={riskFilter}
         onRiskChange={isCrossChain ? undefined : setRiskFilter}
+        versionFilter={versionFilter}
+        onVersionChange={setVersionFilter}
         onClearFilters={() => {
           handleSearchChange("");
           setAssetFilter("");
           setRiskFilter("");
+          setVersionFilter("");
         }}
       />
 
@@ -102,7 +107,13 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         interactive={!isCrossChain}
         caption={isCrossChain ? "Read-only opportunities on other chains" : "Approved Tezos X vaults"}
         emptyMessage={
-          query || assetFilter || riskFilter ? "No vaults match the current search and filters." : isCrossChain ? "No cross-chain opportunities." : "No approved vaults yet."
+          versionFilter === "midnight"
+            ? "No Morpho Midnight pools available yet (planned for Phase 3 read-only discovery)."
+            : query || assetFilter || riskFilter || versionFilter
+              ? "No vaults match the current search and filters."
+              : isCrossChain
+                ? "No cross-chain opportunities."
+                : "No approved vaults yet."
         }
       />
 

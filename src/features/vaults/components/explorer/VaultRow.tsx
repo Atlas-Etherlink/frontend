@@ -7,6 +7,7 @@ import { TokenIcon } from "@/components/ui/TokenIcon";
 import { formatApy, formatUsdOrUnavailable, shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
 import { formatUpdatedAgo, getCurator, getFreshness, getVaultExposures } from "../../utils/vault-helpers";
+import { PoolVersionBadge } from "../PoolVersionBadge";
 import { RiskTierBadge } from "../RiskTierBadge";
 
 function SparkleIcon({ className = "w-4 h-4 text-blue-500" }: { className?: string }) {
@@ -85,11 +86,7 @@ export function VaultRow({
           ) : (
             <span className="font-semibold text-primary">{vaultName}</span>
           )}
-          {vault.version === "v2" && (
-            <span className="rounded border border-blue-200 bg-accent-light px-1.5 py-0.5 text-[11px] font-semibold text-accent">
-              V2
-            </span>
-          )}
+          <PoolVersionBadge version={vault.version} />
         </div>
       </td>
 

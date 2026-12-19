@@ -1,10 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { RiskTier, SortDirection, SortKey, VaultOpportunity } from "../types";
+import type { PoolVersionFilter, RiskTier, SortDirection, SortKey, VaultOpportunity } from "../types";
 import { getCurator } from "../utils/vault-helpers";
 
 export const ITEMS_PER_PAGE = 5;
+
+function matchesVersionFilter(version: VaultOpportunity["version"], filter: PoolVersionFilter): boolean {
+  if (!filter) return true;
+  if (filter === "v1.1") return version === "v1.1" || version === "v1";
+  return version === filter;
+}
 
 export function useVaultFilters(vaults: VaultOpportunity[] = []) {
   const [query, setQuery] = useState("");
@@ -14,6 +20,7 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
   const [currentPage, setCurrentPage] = useState(1);
   const [assetFilter, setAssetFilterState] = useState<string>("");
   const [riskFilter, setRiskFilterState] = useState<RiskTier | "">("");
+  const [versionFilter, setVersionFilterState] = useState<PoolVersionFilter>("");
 
   const setAssetFilter = (value: string) => {
     setAssetFilterState(value);
@@ -21,6 +28,10 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
   };
   const setRiskFilter = (value: RiskTier | "") => {
     setRiskFilterState(value);
+    setCurrentPage(1);
+  };
+  const setVersionFilter = (value: PoolVersionFilter) => {
+    setVersionFilterState(value);
     setCurrentPage(1);
   };
 
@@ -48,9 +59,11 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
     return vaults.filter((vault) => {
       if (assetFilter && vault.asset?.symbol !== assetFilter) return false;
       if (riskFilter && vault.risk_tier !== riskFilter) return false;
+      if (!matchesVersionFilter(vault.version, versionFilter)) return false;
       const searchable = [
         vault.name,
         vault.symbol,
+        vault.version,
         vault.asset?.symbol,
         vault.vault_address,
         vault.chain_network,
@@ -61,7 +74,7 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
         .toLowerCase();
       return !lowerQuery || searchable.includes(lowerQuery);
     });
-  }, [query, vaults, assetFilter, riskFilter]);
+  }, [query, vaults, assetFilter, riskFilter, versionFilter]);
 
   const sortedVaults = useMemo(() => {
     const dir = sortDirection === "asc" ? 1 : -1;
@@ -114,6 +127,8 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
     setAssetFilter,
     riskFilter,
     setRiskFilter,
+    versionFilter,
+    setVersionFilter,
     assetOptions,
     sortedVaults,
     paginatedVaults,
