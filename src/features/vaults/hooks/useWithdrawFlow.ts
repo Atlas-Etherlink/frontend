@@ -81,6 +81,15 @@ export function useWithdrawFlow(vault: VaultOpportunity) {
   const submit = async () => {
     if (!account || !plan?.ok || running) return;
     setStatus({ kind: "running", progress: { step: plan.call.fn, phase: "simulating" } });
+    // Re-read balances, allowance, position, and vault state before reporting the outcome, so the
+    // form never offers an action based on pre-transaction values. Done on failure too: an approval
+    // or a replaced transaction may have landed.
+    const refresh = () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["atlas", "deposit-context"] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas", "withdraw-context"] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas", "vault-onchain"] }),
+      ]).catch(() => undefined);
     try {
       const walletClient = await txWallet.getWalletClient();
       const result = await executeWithdraw({
@@ -91,18 +100,15 @@ export function useWithdrawFlow(vault: VaultOpportunity) {
         call: plan.call,
         onProgress: (progress) => setStatus({ kind: "running", progress }),
       });
+      await refresh();
       setStatus({ kind: "success", hash: result.hash, full: plan.full });
       setInputState("");
     } catch (error) {
+      await refresh();
       setStatus({ kind: "error", error: classifyTxError(error) });
-    } finally {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["atlas", "withdraw-context"] }),
-        queryClient.invalidateQueries({ queryKey: ["atlas", "deposit-context"] }),
-        queryClient.invalidateQueries({ queryKey: ["atlas", "vault-onchain"] }),
-      ]);
     }
   };
+
 
   return {
     enabled,

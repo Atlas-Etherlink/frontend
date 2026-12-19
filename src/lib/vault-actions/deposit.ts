@@ -9,7 +9,7 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { AssetMismatchError } from "./errors";
-import { assertChain, waitForSuccess, type TxPhase, type TxProgress, type TxStep, type TxWalletClient } from "./tx";
+import { assertChain, waitForSuccess, withGasMargin, type TxPhase, type TxProgress, type TxStep, type TxWalletClient } from "./tx";
 
 /** Wallet and vault state read right before a deposit. All amounts are base units. */
 export interface DepositContext {
@@ -140,7 +140,7 @@ export async function executeDeposit(params: ExecuteDepositParams): Promise<Depo
       args: [vault, amount],
     });
     onProgress?.({ step: "approve", phase: "signing" });
-    approveHash = await walletClient.writeContract({ ...request, chain: walletClient.chain ?? null });
+    approveHash = await walletClient.writeContract({ ...request, gas: withGasMargin(await publicClient.estimateContractGas(request)), chain: walletClient.chain ?? null });
     onProgress?.({ step: "approve", phase: "pending", hash: approveHash });
     await waitForSuccess(publicClient, approveHash, timeoutMs);
   }
@@ -155,7 +155,7 @@ export async function executeDeposit(params: ExecuteDepositParams): Promise<Depo
     args: [amount, account.address],
   });
   onProgress?.({ step: "deposit", phase: "signing" });
-  const depositHash = await walletClient.writeContract({ ...request, chain: walletClient.chain ?? null });
+  const depositHash = await walletClient.writeContract({ ...request, gas: withGasMargin(await publicClient.estimateContractGas(request)), chain: walletClient.chain ?? null });
   onProgress?.({ step: "deposit", phase: "pending", hash: depositHash });
   const receipt = await waitForSuccess(publicClient, depositHash, timeoutMs);
 

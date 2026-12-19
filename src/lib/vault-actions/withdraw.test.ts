@@ -53,6 +53,7 @@ describe("withdrawableNow", () => {
 
 function makeClients(opts: { chainId?: number; writeContract?: () => Promise<Hash> } = {}) {
   const publicClient = {
+    estimateContractGas: vi.fn(async () => 100_000n),
     simulateContract: vi.fn(async () => ({ request: { address: VAULT } })),
     waitForTransactionReceipt: vi.fn(async () => ({ status: "success", transactionHash: HASH })),
   };
@@ -91,6 +92,12 @@ describe("executeWithdraw", () => {
     expect(classifyTxError(error).kind).toBe("wrong-network");
     expect(c.publicClient.simulateContract).not.toHaveBeenCalled();
     expect(c.walletClient.writeContract).not.toHaveBeenCalled();
+  });
+
+  it("sends the gas estimate plus a 30% margin", async () => {
+    const c = makeClients();
+    await executeWithdraw(params(c, { fn: "withdraw", assets: 5n }));
+    expect(c.walletClient.writeContract).toHaveBeenCalledWith(expect.objectContaining({ gas: 130_000n }));
   });
 
   it("reports a wallet rejection", async () => {
