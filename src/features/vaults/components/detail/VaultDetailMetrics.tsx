@@ -49,10 +49,10 @@ interface VaultDetailMetricsProps {
 export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) {
   const [showRewardsTooltip, setShowRewardsTooltip] = useState(false);
 
-  const nativeApy = vault.metrics.native_apy;
+  const nativeApy = onchain?.nativeApy ?? vault.metrics.native_apy;
   const rewardsApr = vault.metrics.rewards_apr ?? null;
   const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
-  const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy;
+  const netApy = onchain?.netApy ?? vault.metrics.net_apy ?? nativeApy;
   const onchainExposures = onchain?.markets
     .filter((m) => !m.isIdle && m.vaultAssets > 0n && m.collateral?.symbol)
     .map((m) => m.collateral!.symbol as string);

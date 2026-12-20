@@ -23,3 +23,34 @@ export function wadToFraction(value: bigint): number {
 export function minBigint(a: bigint, b: bigint): bigint {
   return a < b ? a : b;
 }
+
+const SECONDS_PER_YEAR = 31_536_000;
+const WAD_FLOAT = 1e18;
+
+/**
+ * Converts a Morpho IIrm `borrowRateView` per-second WAD rate into continuous compound borrow APY.
+ * Display metric only, never used for transaction calldata.
+ */
+export function borrowRatePerSecToApy(ratePerSecondWad: bigint): number {
+  if (ratePerSecondWad <= 0n) return 0;
+  const annualRate = (Number(ratePerSecondWad) / WAD_FLOAT) * SECONDS_PER_YEAR;
+  if (!Number.isFinite(annualRate) || annualRate > 10) return 0;
+  return Math.expm1(annualRate);
+}
+
+/**
+ * Computes supply APY of a Morpho Blue market from its per-second borrow rate, total supply/borrow, and market fee.
+ */
+export function computeMarketSupplyApy(params: {
+  borrowRatePerSecondWad: bigint;
+  marketSupply: bigint;
+  marketBorrow: bigint;
+  marketFeeWad: bigint;
+}): number {
+  const { borrowRatePerSecondWad, marketSupply, marketBorrow, marketFeeWad } = params;
+  if (borrowRatePerSecondWad <= 0n || marketSupply <= 0n || marketBorrow <= 0n) return 0;
+  const borrowApy = borrowRatePerSecToApy(borrowRatePerSecondWad);
+  const utilization = Math.min(1, Number(marketBorrow) / Number(marketSupply));
+  const marketFee = Math.min(1, Math.max(0, Number(marketFeeWad) / WAD_FLOAT));
+  return borrowApy * utilization * (1 - marketFee);
+}

@@ -1,6 +1,6 @@
 import { getAddress, isAddressEqual, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
-import { erc20MetadataAbi, metaMorphoV11Abi, morphoCoreAbi } from "./abis";
-import { minBigint, toAssetsDown, utilizationWad } from "./math";
+import { erc20MetadataAbi, irmAbi, metaMorphoV11Abi, morphoCoreAbi } from "./abis";
+import { borrowRatePerSecToApy, computeMarketSupplyApy, minBigint, toAssetsDown, utilizationWad, wadToFraction } from "./math";
 
 export interface TokenInfo {
   address: Address;
@@ -39,6 +39,10 @@ export interface VaultMarketState {
   pendingCap: PendingValue<bigint> | null;
   inSupplyQueue: boolean;
   isIdle: boolean;
+  /** Annualized borrow APY from the market's IRM at `blockNumber`, or null for idle/unreadable markets. */
+  borrowApy?: number | null | undefined;
+  /** Annualized supply APY earned by lenders in this market at `blockNumber`, or null for idle/unreadable markets. */
+  supplyApy?: number | null | undefined;
 }
 
 export interface VaultOnchainState {
@@ -50,6 +54,10 @@ export interface VaultOnchainState {
   totalAssets: bigint;
   /** Sum of `withdrawableNow` across the withdraw queue. */
   liquidAssets: bigint;
+  /** Asset-weighted onchain supply APY before the vault performance fee, at `blockNumber`. */
+  nativeApy?: number | null | undefined;
+  /** Asset-weighted onchain supply APY net of the vault's `feeWad`, at `blockNumber`. */
+  netApy?: number | null | undefined;
   owner: Address;
   /** Null when the role is unset (zero address). */
   curator: Address | null;
@@ -196,12 +204,55 @@ export async function readVaultOnchain(
   const collaterals = raw.map((m) => m.params[1]).filter((a) => !isAddressEqual(a, zeroAddress));
   const tokens = await readTokens(client, [asset, ...collaterals], blockNumber);
 
-  const markets: VaultMarketState[] = raw.map(({ id, params, market, position, config, pendingCap }) => {
+  // Read `borrowRateView` from each active market's IRM at the exact same `blockNumber`.
+  const irmResults = await client.multicall({
+    blockNumber,
+    allowFailure: true,
+    contracts: raw.map(({ params, market }) => ({
+      address: isAddressEqual(params[3], zeroAddress) ? morpho : params[3],
+      abi: irmAbi,
+      functionName: "borrowRateView" as const,
+      args: [
+        {
+          loanToken: params[0],
+          collateralToken: params[1],
+          oracle: params[2],
+          irm: params[3],
+          lltv: params[4],
+        },
+        {
+          totalSupplyAssets: market[0],
+          totalSupplyShares: market[1],
+          totalBorrowAssets: market[2],
+          totalBorrowShares: market[3],
+          lastUpdate: market[4],
+          fee: market[5],
+        },
+      ] as const,
+    })),
+  });
+
+  const markets: VaultMarketState[] = raw.map(({ id, params, market, position, config, pendingCap }, idx) => {
     const [loanToken, collateralToken, oracle, irm, lltv] = params;
-    const [totalSupplyAssets, totalSupplyShares, totalBorrowAssets] = market;
+    const [totalSupplyAssets, totalSupplyShares, totalBorrowAssets, , , marketFee] = market;
     const vaultAssets = toAssetsDown(position[0], totalSupplyAssets, totalSupplyShares);
     const marketLiquidity = totalSupplyAssets > totalBorrowAssets ? totalSupplyAssets - totalBorrowAssets : 0n;
     const isIdle = isAddressEqual(collateralToken, zeroAddress);
+    const irmRes = irmResults[idx];
+    const ratePerSec =
+      !isIdle && !isAddressEqual(irm, zeroAddress) && irmRes?.status === "success" ? (irmRes.result as bigint) : null;
+    const borrowApy = ratePerSec !== null ? borrowRatePerSecToApy(ratePerSec) : null;
+    const supplyApy =
+      ratePerSec !== null
+        ? computeMarketSupplyApy({
+            borrowRatePerSecondWad: ratePerSec,
+            marketSupply: totalSupplyAssets,
+            marketBorrow: totalBorrowAssets,
+            marketFeeWad: marketFee,
+          })
+        : isIdle
+          ? 0
+          : null;
     return {
       id,
       loanToken,
@@ -221,8 +272,28 @@ export async function readVaultOnchain(
       pendingCap: pendingCap[1] > 0n ? { value: pendingCap[0], validAt: pendingCap[1] } : null,
       inSupplyQueue: supplyQueue.has(id),
       isIdle,
+      borrowApy,
+      supplyApy,
     };
   });
+
+  let nativeApy: number | null = null;
+  let netApy: number | null = null;
+  if (totalAssets === 0n) {
+    nativeApy = 0;
+    netApy = 0;
+  } else {
+    const activeWithVaultAssets = markets.filter((m) => m.vaultAssets > 0n && !m.isIdle);
+    if (activeWithVaultAssets.every((m) => m.supplyApy !== null && m.supplyApy !== undefined)) {
+      const totalNum = Number(totalAssets);
+      const weighted = activeWithVaultAssets.reduce(
+        (acc, m) => acc + (m.supplyApy ?? 0) * (Number(m.vaultAssets) / totalNum),
+        0,
+      );
+      nativeApy = weighted;
+      netApy = weighted * (1 - wadToFraction(fee));
+    }
+  }
 
   const [pendingTimelockValue, pendingTimelockValidAt] = pendingTimelock;
   const [pendingGuardianValue, pendingGuardianValidAt] = pendingGuardian;
@@ -235,6 +306,8 @@ export async function readVaultOnchain(
     shareSymbol: shareSymbolResult,
     totalAssets,
     liquidAssets: markets.reduce((sum, m) => sum + m.withdrawableNow, 0n),
+    nativeApy,
+    netApy,
     owner,
     curator: orNull(curator),
     guardian: orNull(guardian),

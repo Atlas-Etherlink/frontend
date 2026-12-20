@@ -77,6 +77,11 @@ export function VaultAllocationsSection({ chainId, query, supported }: { chainId
                             </div>
                             <span className="text-xs text-secondary">{formatPercent(share, 1)}</span>
                           </div>
+                          {!m.isIdle && m.supplyApy != null && (
+                            <div className="mt-1 text-xs text-secondary">
+                              Market APY: <span className="font-medium text-primary">{formatPercent(m.supplyApy, 2)}</span>
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 pr-4 text-right tabular-nums text-primary">
                           {m.cap >= UNLIMITED_CAP ? (

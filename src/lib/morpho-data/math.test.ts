@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toAssetsDown, utilizationWad, WAD, wadToFraction } from "./math";
+import { borrowRatePerSecToApy, computeMarketSupplyApy, toAssetsDown, utilizationWad, WAD, wadToFraction } from "./math";
 
 describe("morpho math", () => {
   it("converts shares to assets with Morpho virtual shares, rounding down", () => {
@@ -13,5 +13,18 @@ describe("morpho math", () => {
     expect(utilizationWad(90n, 100n)).toBe((WAD * 9n) / 10n);
     expect(utilizationWad(0n, 0n)).toBe(0n);
     expect(wadToFraction(915_000_000_000_000_000n)).toBe(0.915);
+  });
+
+  it("computes continuous compound borrow APY and utilization-adjusted supply APY from IIrm ratePerSec", () => {
+    const ratePerSec = BigInt(Math.round((0.05 / 31_536_000) * 1e18));
+    expect(borrowRatePerSecToApy(ratePerSec)).toBeCloseTo(Math.expm1(0.05), 5);
+    const supplyApy = computeMarketSupplyApy({
+      borrowRatePerSecondWad: ratePerSec,
+      marketSupply: 1_000_000n,
+      marketBorrow: 800_000n,
+      marketFeeWad: 100_000_000_000_000_000n, // 10%
+    });
+    expect(supplyApy).toBeCloseTo(Math.expm1(0.05) * 0.8 * 0.9, 5);
+    expect(borrowRatePerSecToApy(0n)).toBe(0);
   });
 });
