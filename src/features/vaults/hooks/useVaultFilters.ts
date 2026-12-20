@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { PoolVersionFilter, RiskTier, SortDirection, SortKey, VaultOpportunity } from "../types";
 import { getCurator } from "../utils/vault-helpers";
 
-export const ITEMS_PER_PAGE = 5;
+export const ITEMS_PER_PAGE = 10;
 
 function matchesVersionFilter(vault: VaultOpportunity, filter: PoolVersionFilter): boolean {
   if (!filter) return true;
@@ -95,9 +95,9 @@ export function useVaultFilters(vaults: VaultOpportunity[] = []) {
         case "vault":
           return (v.name ?? v.symbol ?? v.vault_address).toLowerCase();
         case "deposits":
-          return v.metrics.tvl_usd ?? null;
+          return v.metrics.tvl_usd ?? v.metrics.total_assets_tokens ?? null;
         case "liquidity":
-          return v.metrics.liquidity_usd ?? null;
+          return v.metrics.liquidity_usd ?? v.metrics.liquidity_tokens ?? null;
         case "curator": {
           const c = getCurator(v);
           return c.known ? c.name.toLowerCase() : null;

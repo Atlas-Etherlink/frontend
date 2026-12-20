@@ -28,10 +28,10 @@ export async function getVaultOpportunities(): Promise<VaultsEnvelope> {
 }
 
 /**
- * External-chain Morpho V2 vaults and Midnight fixed-rate markets.
+ * Top 10 curated external-chain Morpho V2 vaults and Midnight fixed-rate markets for Tezos X Earn users.
  */
 export async function getCrossChainOpportunities(): Promise<OpportunitiesEnvelope> {
-  const raw = await getJson("/api/opportunities?limit=100", "Cross-chain opportunities are currently unavailable.");
+  const raw = await getJson("/api/opportunities?limit=10", "Cross-chain opportunities are currently unavailable.");
   return opportunitiesEnvelopeSchema.parse(raw);
 }
 

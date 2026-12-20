@@ -180,14 +180,19 @@ export function MorphoV2DetailView({ vault }: { vault: VaultOpportunity }) {
               )}
               <ul className="list-disc pl-5 space-y-1.5 text-secondary">
                 <li>
-                  <strong>Vault V2 ERC-4626 `max*()` behavior:</strong> Morpho Vault V2 returns `0` on `maxDeposit` and
-                  `maxWithdraw` by design; Atlas derives liquidity from V2 `withdrawable_assets` and simulates every call
-                  onchain before signing.
+                  <strong>Vault V2 ERC-4626 limit getters:</strong> Morpho Vault V2 returns{" "}
+                  <code className="rounded bg-surface-muted px-1 py-0.5 font-mono text-xs text-primary">0</code> on{" "}
+                  <code className="rounded bg-surface-muted px-1 py-0.5 font-mono text-xs text-primary">maxDeposit</code>{" "}
+                  and{" "}
+                  <code className="rounded bg-surface-muted px-1 py-0.5 font-mono text-xs text-primary">maxWithdraw</code>{" "}
+                  by design; Atlas derives liquidity from V2 withdrawable state and simulates every call on-chain before
+                  signing.
                 </li>
                 <li>
                   <strong>Cross-chain execution boundary:</strong> Cross-chain deposits route via Relay or LI.FI and mint V2
-                  shares directly to your `0x` wallet on {chainDisplayName(vault.chain_id)}. Withdrawals execute directly on{" "}
-                  {chainDisplayName(vault.chain_id)}.
+                  shares directly to your{" "}
+                  <code className="rounded bg-surface-muted px-1 py-0.5 font-mono text-xs text-primary">0x</code> wallet on{" "}
+                  {chainDisplayName(vault.chain_id)}. Withdrawals execute directly on {chainDisplayName(vault.chain_id)}.
                 </li>
               </ul>
             </div>

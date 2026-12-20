@@ -59,7 +59,7 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
   } = useVaultFilters(vaultsQuery.data?.items ?? []);
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
+    <section aria-labelledby={headingId} className="scroll-mt-20 space-y-3">
       <VaultsFilterBar
         title={title}
         headingId={headingId}
@@ -75,6 +75,7 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
         chainOptions={isCrossChain ? chainOptions : []}
         chainFilter={chainFilter}
         onChainChange={isCrossChain ? setChainFilter : undefined}
+        resultCount={vaultsQuery.data ? sortedVaults.length : undefined}
         onClearFilters={() => {
           handleSearchChange("");
           setAssetFilter("");
@@ -98,9 +99,9 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
           role="note"
           className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
         >
-          <strong>Not depositable from Tezos X</strong> via direct native ERC-4626 calls. Select any V2 or Midnight pool
-          below to inspect full Morpho risk, fee, and liquidity details, manage positions, or execute an explicit
-          cross-chain solver intent from Tezos X.
+          <strong>Curated Top 10 for Tezos X Users · Not depositable from Tezos X</strong> via direct native ERC-4626
+          calls. Ranked by net yield after vault fees, instant withdrawable liquidity, low destination gas (Base &amp;
+          Ethereum), and non-gated retail access. Click any pool to inspect full fee drag and deposit cross-chain.
         </p>
       )}
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { TokenIcon } from "@/components/ui/TokenIcon";
-import { formatApy, formatUsdOrUnavailable, shortAddress } from "@/lib/utils/formatters";
+import { formatApy, formatNativeAmount, formatUsdOrUnavailable, shortAddress } from "@/lib/utils/formatters";
 import type { VaultOpportunity } from "../../types";
 import { formatUpdatedAgo, getCurator, getFreshness, getVaultExposures } from "../../utils/vault-helpers";
 import { PoolVersionBadge } from "../PoolVersionBadge";
@@ -57,12 +57,43 @@ export function VaultRow({
   const nativeApy = vault.metrics.native_apy;
   const rewardsApr = vault.metrics.rewards_apr ?? null;
   const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy;
-  const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
+  const hasRewards = (rewardsApr ?? 0) > 0.0001;
   const exposures = getVaultExposures(vault);
   const curator = getCurator(vault);
   const freshness = getFreshness(vault.fetched_at);
   const updatedAgo = formatUpdatedAgo(vault.fetched_at);
   const detailHref = `/vaults/${vault.chain_id}/${vault.vault_address}`;
+  const depositsLabel =
+    vault.metrics.tvl_usd != null
+      ? formatUsdOrUnavailable(vault.metrics.tvl_usd)
+      : vault.metrics.total_assets_tokens != null
+        ? formatNativeAmount(vault.metrics.total_assets_tokens, assetSymbol)
+        : "Unavailable";
+  const liquidityLabel =
+    vault.metrics.liquidity_usd != null
+      ? formatUsdOrUnavailable(vault.metrics.liquidity_usd)
+      : vault.metrics.liquidity_tokens != null
+        ? formatNativeAmount(vault.metrics.liquidity_tokens, assetSymbol)
+        : "Unavailable";
+
+  const tvlBase = vault.metrics.tvl_usd ?? vault.metrics.total_assets_tokens ?? null;
+  const liqBase = vault.metrics.liquidity_usd ?? vault.metrics.liquidity_tokens ?? null;
+  const liqRatioPct =
+    tvlBase != null && tvlBase > 0 && liqBase != null ? Math.min(100, Math.round((liqBase / tvlBase) * 100)) : null;
+
+  const perfFee = vault.metrics.performance_fee;
+  const mgmtFee = vault.metrics.management_fee;
+  const feeSummary =
+    perfFee != null || mgmtFee != null
+      ? (perfFee ?? 0) === 0 && (mgmtFee ?? 0) === 0
+        ? "0% vault fee"
+        : [
+            perfFee != null ? `${(perfFee * 100).toFixed(0)}% perf` : null,
+            mgmtFee != null && mgmtFee > 0 ? `${(mgmtFee * 100).toFixed(2)}% mgmt` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+      : null;
 
   return (
     <tr
@@ -74,45 +105,59 @@ export function VaultRow({
       {/* Vault */}
       <td className="px-4 py-3.5">
         <div className="flex items-center gap-2.5">
-          <TokenIcon symbol={assetSymbol} vaultName={vaultName} />
-          {interactive ? (
-            <Link
-              href={detailHref}
-              onClick={(event) => event.stopPropagation()}
-              className="rounded font-semibold text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              {vaultName}
-            </Link>
-          ) : (
-            <span className="font-semibold text-primary">{vaultName}</span>
-          )}
-          <PoolVersionBadge version={vault.version} />
-          {vault.version === "v2" && vault.metrics.has_midnight_adapter && (
+          {vault.metrics.quality_rank != null && (
             <span
-              title="Vault V2 allocating to fixed-rate Morpho Midnight via MidnightAdapter"
-              className="inline-flex shrink-0 items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-indigo-700"
+              title={`Ranked #${vault.metrics.quality_rank} for Tezos X Earn quality (net yield, liquidity, and low fee/gas drag)`}
+              className="inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted px-1.5 text-[11px] font-semibold tabular-nums text-secondary"
             >
-              Midnight Adapter
+              #{vault.metrics.quality_rank}
             </span>
           )}
-          {vault.chain_id !== 42793 && (
-            <span className="inline-flex shrink-0 items-center rounded-md border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-secondary">
-              {vault.chain_id === 8453 ? "Base" : vault.chain_id === 1 ? "Ethereum" : `Chain ${vault.chain_id}`}
-            </span>
-          )}
+          <TokenIcon symbol={assetSymbol} vaultName={vaultName} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              {interactive ? (
+                <Link
+                  href={detailHref}
+                  onClick={(event) => event.stopPropagation()}
+                  className="rounded-md font-semibold text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {vaultName}
+                </Link>
+              ) : (
+                <span className="font-semibold text-primary">{vaultName}</span>
+              )}
+              <PoolVersionBadge version={vault.version} />
+              {vault.version === "v2" && vault.metrics.has_midnight_adapter && (
+                <span
+                  title="Vault V2 allocating to fixed-rate Morpho Midnight via MidnightAdapter"
+                  className="inline-flex shrink-0 items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-indigo-700"
+                >
+                  Midnight Adapter
+                </span>
+              )}
+              {vault.chain_id !== 42793 && (
+                <span className="inline-flex shrink-0 items-center rounded-md border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-secondary">
+                  {vault.chain_id === 8453 ? "Base" : vault.chain_id === 1 ? "Ethereum" : `Chain ${vault.chain_id}`}
+                </span>
+              )}
+            </div>
+            {feeSummary && <p className="mt-0.5 text-xs text-secondary tabular-nums">{feeSummary}</p>}
+          </div>
         </div>
       </td>
 
       {/* Deposits (TVL) */}
       <td className="px-4 py-3.5">
-        <span className="font-medium text-primary tabular-nums">{formatUsdOrUnavailable(vault.metrics.tvl_usd)}</span>
+        <span className="font-medium text-primary tabular-nums">{depositsLabel}</span>
       </td>
 
       {/* Liquidity */}
       <td className="px-4 py-3.5">
-        <span className="font-medium text-primary tabular-nums">
-          {formatUsdOrUnavailable(vault.metrics.liquidity_usd)}
-        </span>
+        <div className="font-medium text-primary tabular-nums">{liquidityLabel}</div>
+        {liqRatioPct !== null && (
+          <div className="mt-0.5 text-xs text-secondary tabular-nums">{liqRatioPct}% withdrawable</div>
+        )}
       </td>
 
       {/* Exposure */}
@@ -141,7 +186,7 @@ export function VaultRow({
                 className="h-5 w-5 rounded-full object-contain"
               />
             ) : (
-              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[10px] font-bold text-secondary border border-border">
+              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-muted text-[10px] font-bold text-secondary border border-border">
                 <span aria-hidden="true">{curator.name.charAt(0)}</span>
               </div>
             )}

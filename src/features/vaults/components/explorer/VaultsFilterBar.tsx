@@ -39,6 +39,7 @@ interface VaultsFilterBarProps {
   chainOptions?: number[];
   chainFilter?: number | "";
   onChainChange?: ((chainId: number | "") => void) | undefined;
+  resultCount?: number | undefined;
   /** Shown with a reset control when any filter or search is active. */
   onClearFilters?: (() => void) | undefined;
 }
@@ -58,6 +59,7 @@ export function VaultsFilterBar({
   chainOptions = [],
   chainFilter = "",
   onChainChange,
+  resultCount,
   onClearFilters,
 }: VaultsFilterBarProps) {
   const assetSelectOptions: ReadonlyArray<SelectOption<string>> = [
@@ -72,9 +74,16 @@ export function VaultsFilterBar({
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <h2 id={headingId} className="text-lg font-semibold tracking-tight text-primary">
-        {title}
-      </h2>
+      <div className="flex items-center gap-2.5">
+        <h2 id={headingId} className="text-lg font-semibold tracking-tight text-primary">
+          {title}
+        </h2>
+        {resultCount !== undefined && (
+          <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 text-xs font-medium tabular-nums text-secondary">
+            {resultCount}
+          </span>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {onClearFilters && hasActiveFilter && (
@@ -125,7 +134,7 @@ export function VaultsFilterBar({
         {onRiskChange && (
           <Select label="Filter by risk tier" value={riskFilter} options={RISK_OPTIONS} onChange={onRiskChange} align="end" />
         )}
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -144,17 +153,19 @@ export function VaultsFilterBar({
             type="search"
             autoComplete="off"
             spellCheck={false}
-            placeholder="Search vault, curator, or asset…"
+            placeholder="Search vault, asset, curator…"
             className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-8 text-sm text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
           {query && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-secondary hover:text-primary cursor-pointer"
+              className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-secondary hover:bg-surface-muted hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               aria-label="Clear search"
             >
-              ✕
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
           )}
         </div>

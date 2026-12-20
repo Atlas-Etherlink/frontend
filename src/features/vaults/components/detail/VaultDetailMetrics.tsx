@@ -77,19 +77,12 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
 
       {/* Column 2: Liquidity */}
       <div className="flex flex-col justify-between lg:px-6">
-        <div className="flex items-center gap-1 text-xs font-medium text-secondary sm:text-sm">
-          <span>Withdrawable now</span>
-          <span
-            className="cursor-help opacity-60 transition-opacity duration-150 hover:opacity-100"
-            title="Assets that can be withdrawn from the vault right now"
-          >
-            ⓘ
-          </span>
-        </div>
+        <span className="text-xs font-medium text-secondary sm:text-sm">Withdrawable now</span>
         <div className="mt-1.5">
           <span className="text-xl font-semibold tracking-tight text-primary tabular-nums sm:text-2xl">
             {liquidity}
           </span>
+          <p className="mt-0.5 text-xs text-secondary">Available immediately on-chain</p>
         </div>
       </div>
 
@@ -120,15 +113,7 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
 
       {/* Column 4: Net APY */}
       <div className="relative flex flex-col justify-between lg:pl-6">
-        <div className="flex items-center gap-1 text-xs font-medium text-secondary sm:text-sm">
-          <span>Net APY</span>
-          <span
-            className="cursor-help opacity-60 transition-opacity duration-150 hover:opacity-100"
-            title="Net annualized yield as reported by the data source; unavailable when not verified"
-          >
-            ⓘ
-          </span>
-        </div>
+        <span className="text-xs font-medium text-secondary sm:text-sm">Net APY</span>
 
         <div className="mt-1.5">
           <div className="flex items-center gap-2">

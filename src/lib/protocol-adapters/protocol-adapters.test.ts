@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublicClient } from "viem";
 import {
   computeMidnightFixedApy,
+  fetchMorphoV2Detail,
   readMorphoV2WithdrawContext,
   resolveProtocolAdapterKind,
 } from "./index";
@@ -67,5 +68,74 @@ describe("readMorphoV2WithdrawContext", () => {
     expect(ctx.positionAssets).toBe(520_000_000n);
     expect(ctx.maxWithdraw).toBe(300_000_000n);
     expect(ctx.maxRedeem).toBe(500_000_000n);
+  });
+});
+
+describe("fetchMorphoV2Detail", () => {
+  it("parses the live Morpho REST v0 config shape (data.address and data.asset.address)", async () => {
+    const vault = "0xcC4e96a59599A121014CB3351eaAc44020ACeD29";
+    const asset = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/state")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              chain_id: 8453,
+              address: vault,
+              last_indexed_block: "72819969",
+              total_assets: "8540754489103",
+              total_supply: "8595603359595218311663194",
+              withdrawable_assets: "1954354300335",
+              allocated_assets: "8540754489103",
+              idle_assets: "0",
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/withdrawal-options")) {
+        return new Response("Not Found", { status: 404 });
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            chain_id: 8453,
+            address: vault,
+            version: "2.0",
+            name: "Re7 Venice ecosystem USDC",
+            symbol: "re7VeniceUSDC",
+            asset: {
+              address: asset,
+              decimals: 6,
+              name: "USD Coin",
+              symbol: "USDC",
+            },
+            factory_address: "0x4501125508079A99ebBebCE205DeC9593C2b5857",
+            owner: "0xa58f41ddFD3E8e601349DbF5ac0213F614150f0f",
+            curator: "0xa58f41ddFD3E8e601349DbF5ac0213F614150f0f",
+            performance_fee_wad: "100000000000000000",
+            management_fee_wad: null,
+            performance_fee_recipient: "0x93db2e90F8B2b073010B425f9350202330bd923E",
+            management_fee_recipient: null,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+
+    try {
+      const detail = await fetchMorphoV2Detail(8453, vault);
+      expect(detail.vaultAddress).toBe(vault);
+      expect(detail.assetAddress).toBe(asset);
+      expect(detail.withdrawableAssets).toBe(1954354300335n);
+      expect(detail.allocatedAssets).toBe(8540754489103n);
+      expect(detail.idleAssets).toBe(0n);
+      expect(detail.performanceFeeRatio).toBeCloseTo(0.1, 6);
+      expect(detail.managementFeeRatio).toBeNull();
+      expect(detail.lastIndexedBlock).toBe(72819969n);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
