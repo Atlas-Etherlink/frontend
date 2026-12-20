@@ -137,5 +137,6 @@ export function useDepositFlow(vault: VaultOpportunity) {
     acknowledge,
     status,
     submit,
+    getWalletClient: () => txWallet.getWalletClient(),
   };
 }

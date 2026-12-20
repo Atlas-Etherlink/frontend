@@ -6,13 +6,15 @@ import { AddressLink } from "@/components/ui/AddressLink";
 import { chainDisplayName } from "@/lib/chain-config/chains";
 import { explorerAddressUrl } from "@/lib/chain-config/explorer";
 import { morphoV2Adapter } from "@/lib/protocol-adapters";
-import { formatUsdOrUnavailable } from "@/lib/utils/formatters";
 import { formatTokenAmount } from "@/lib/utils/onchain-format";
+import { getVaultAnalytics } from "../../api/get-vaults";
 import type { VaultOpportunity } from "../../types";
 import { MerklRewardsPanel } from "../rewards/MerklRewardsPanel";
 import { CrossChainActionRail } from "./CrossChainActionRail";
 import { DetailSection } from "./DetailSection";
 import { VaultDetailHeader } from "./VaultDetailHeader";
+import { VaultMarketAllocationsTable } from "./VaultMarketAllocationsTable";
+import { VaultPerformanceChart } from "./VaultPerformanceChart";
 
 export function MorphoV2DetailView({ vault }: { vault: VaultOpportunity }) {
   const decimals = vault.asset?.decimals ?? 6;
@@ -25,7 +27,15 @@ export function MorphoV2DetailView({ vault }: { vault: VaultOpportunity }) {
     retry: 1,
   });
 
+  const analyticsQuery = useQuery({
+    queryKey: ["atlas", "morpho-v2-analytics", vault.chain_id, vault.vault_address.toLowerCase()],
+    queryFn: () => getVaultAnalytics(vault.chain_id, vault.vault_address),
+    staleTime: 120_000,
+    retry: 1,
+  });
+
   const d = detailQuery.data;
+  const a = analyticsQuery.data;
   const perfFee = d?.performanceFeeRatio ?? vault.metrics.performance_fee ?? null;
   const mgmtFee = d?.managementFeeRatio ?? vault.metrics.management_fee ?? null;
   const rawAdapters = Array.isArray(vault.allocations) ? vault.allocations : [];
@@ -40,6 +50,21 @@ export function MorphoV2DetailView({ vault }: { vault: VaultOpportunity }) {
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+          <VaultPerformanceChart
+            apyHistory={a?.apy_history ?? []}
+            tvlHistory={a?.tvl_history ?? []}
+            isLoading={analyticsQuery.isLoading}
+          />
+
+          <VaultMarketAllocationsTable
+            chainId={vault.chain_id}
+            markets={a?.markets ?? []}
+            weightedLltv={a?.weighted_lltv ?? null}
+            weightedUtilization={a?.weighted_utilization ?? null}
+            fallbackAdapters={rawAdapters}
+            isLoading={analyticsQuery.isLoading}
+          />
+
           <DetailSection id="overview" title="Fees & Liquidity">
             <dl className="grid gap-4 sm:grid-cols-3 text-sm">
               <div>
@@ -81,43 +106,6 @@ export function MorphoV2DetailView({ vault }: { vault: VaultOpportunity }) {
                 </>
               )}
             </dl>
-          </DetailSection>
-
-          <DetailSection id="allocations" title="Adapters">
-            {rawAdapters.length === 0 ? (
-              <p className="text-sm text-secondary">No adapters reported.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead className="border-b border-border-subtle text-xs text-secondary">
-                    <tr>
-                      <th scope="col" className="py-2 pr-4 font-medium">Adapter</th>
-                      <th scope="col" className="py-2 px-4 font-medium">Type</th>
-                      <th scope="col" className="py-2 pl-4 font-medium text-right">Allocated</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle">
-                    {rawAdapters.map((item, idx) => {
-                      const rec = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
-                      const addr = typeof rec.address === "string" ? rec.address : null;
-                      const adType = typeof rec.type === "string" ? rec.type : "adapter";
-                      const usd = typeof rec.assetsUsd === "number" ? rec.assetsUsd : null;
-                      return (
-                        <tr key={addr ?? idx}>
-                          <td className="py-2.5 pr-4">
-                            {addr ? <AddressLink address={addr} chainId={vault.chain_id} label="Adapter" /> : "—"}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono text-xs text-secondary">{adType}</td>
-                          <td className="py-2.5 pl-4 text-right tabular-nums font-medium text-primary">
-                            {formatUsdOrUnavailable(usd)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </DetailSection>
 
           <DetailSection id="rewards" title="Rewards">

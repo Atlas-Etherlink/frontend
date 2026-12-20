@@ -5,7 +5,11 @@ import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { erc20Abi, formatUnits, getAddress, type Address } from "viem";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
-import { CANONICAL_USDC_BY_CHAIN, chainDisplayName } from "@/lib/chain-config/chains";
+import {
+  chainDisplayName,
+  TEZOS_X_DEFAULT_DEPOSIT_TOKEN,
+  type TezosXDepositToken,
+} from "@/lib/chain-config/chains";
 import { explorerTxUrl } from "@/lib/chain-config/explorer";
 import { getMainnetClient, getPublicClientForChain } from "@/lib/chain-config/public-client";
 import {
@@ -21,8 +25,10 @@ import { formatTokenAmount } from "@/lib/utils/onchain-format";
 import { parseAmountInput } from "@/lib/vault-actions/amount";
 import { classifyTxError } from "@/lib/vault-actions/errors";
 import { withdrawableNow } from "@/lib/vault-actions/withdraw";
+import { useTezosWalletTokens } from "../../hooks/useTezosWalletTokens";
 import { useTxWallet } from "../../hooks/useTxWallet";
 import type { VaultOpportunity } from "../../types";
+import { TezosTokenSelector } from "./TezosTokenSelector";
 
 type Tab = "deposit" | "withdraw";
 type DepositRouteMode = "cross_chain_intent" | "direct_target_chain";
@@ -45,6 +51,7 @@ export function CrossChainActionRail({
   const [routeMode, setRouteMode] = useState<DepositRouteMode>(
     isUsdcAsset ? "cross_chain_intent" : "direct_target_chain",
   );
+  const [selectedToken, setSelectedToken] = useState<TezosXDepositToken>(TEZOS_X_DEFAULT_DEPOSIT_TOKEN);
   const [amountInput, setAmountInput] = useState("");
   const [modal, setModal] = useState<PendingModal | null>(null);
   const [ackChecked, setAckChecked] = useState(false);
@@ -81,19 +88,16 @@ export function CrossChainActionRail({
   const mgmtFee = v2Detail?.managementFeeRatio ?? vault.metrics.management_fee ?? null;
   const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy ?? null;
 
-  const tezosUsdc = CANONICAL_USDC_BY_CHAIN[ETHERLINK_CHAIN_ID]!;
-  const originBalanceQuery = useQuery({
-    queryKey: ["atlas", "tezosx-usdc-balance", account?.toLowerCase()],
-    enabled: Boolean(account) && tab === "deposit" && routeMode === "cross_chain_intent",
-    staleTime: 15_000,
-    queryFn: () =>
-      getMainnetClient().readContract({
-        address: tezosUsdc.address,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [account!],
-      }),
-  });
+  const walletTokensQuery = useTezosWalletTokens(tab === "deposit" && routeMode === "cross_chain_intent" ? account : null);
+  const selectedBalance =
+    walletTokensQuery.data?.find((entry) => entry.token.symbol === selectedToken.symbol)?.balance ?? undefined;
+  const maxOriginSpendable =
+    selectedBalance === undefined
+      ? undefined
+      : selectedToken.isNative && selectedBalance > 20_000_000_000_000_000n
+        ? selectedBalance - 20_000_000_000_000_000n
+        : selectedBalance;
+  const originIsDirectUsdc = selectedToken.symbol === "USDC" && !selectedToken.isNative;
 
   const quoteQuery = useQuery({
     queryKey: [
@@ -103,6 +107,7 @@ export function CrossChainActionRail({
       vault.chain_id,
       destVaultAddr,
       destAssetAddr,
+      selectedToken.symbol,
       validAmount?.toString() ?? "0",
     ],
     enabled:
@@ -122,6 +127,7 @@ export function CrossChainActionRail({
         destinationAsset: destAssetAddr!,
         destinationDepositAmount: validAmount!,
         originPublicClient: getMainnetClient(),
+        originToken: selectedToken,
       }),
   });
 
@@ -167,9 +173,11 @@ export function CrossChainActionRail({
   const wCtx = withdrawCtxQuery.data;
   const maxExitNow = wCtx ? withdrawableNow(wCtx) : 0n;
   const activeDepositBalance =
-    routeMode === "cross_chain_intent" ? originBalanceQuery.data : directDepositCtxQuery.data?.assetBalance;
+    routeMode === "cross_chain_intent" ? selectedBalance : directDepositCtxQuery.data?.assetBalance;
   const activeDepositDecimals =
-    routeMode === "cross_chain_intent" ? tezosUsdc.decimals : (directDepositCtxQuery.data?.assetDecimals ?? destDecimals);
+    routeMode === "cross_chain_intent" ? selectedToken.decimals : (directDepositCtxQuery.data?.assetDecimals ?? destDecimals);
+  const activeDepositSymbol = routeMode === "cross_chain_intent" ? selectedToken.symbol : destSymbol;
+  void erc20Abi;
 
   const feeSummaryLabel =
     perfFee !== null && mgmtFee !== null
@@ -614,14 +622,24 @@ export function CrossChainActionRail({
                       {formatTokenAmount(
                         activeDepositBalance,
                         activeDepositDecimals,
-                        routeMode === "cross_chain_intent" ? "USDC" : destSymbol,
+                        activeDepositSymbol,
                         { compact: false },
                       )}
                     </span>
                     {activeDepositBalance > 0n && (
                       <button
                         type="button"
-                        onClick={() => setAmountInput(formatUnits(activeDepositBalance, activeDepositDecimals))}
+                        onClick={() => {
+                          const maxVal =
+                            routeMode === "cross_chain_intent" && originIsDirectUsdc
+                              ? activeDepositBalance
+                              : routeMode === "cross_chain_intent" && maxOriginSpendable !== undefined
+                                ? maxOriginSpendable
+                                : activeDepositBalance;
+                          if (routeMode !== "cross_chain_intent" || originIsDirectUsdc) {
+                            setAmountInput(formatUnits(maxVal, activeDepositDecimals));
+                          }
+                        }}
                         className="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-surface-hover cursor-pointer"
                       >
                         Max
@@ -630,15 +648,32 @@ export function CrossChainActionRail({
                   </span>
                 )}
               </div>
-              <input
-                id={`${tabsId}-amount`}
-                type="text"
-                inputMode="decimal"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="0.00"
-                className="h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base font-medium text-primary tabular-nums outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/15"
-              />
+              <div className="flex h-12 items-center gap-2 rounded-lg border border-border bg-surface px-3 transition-colors duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+                <input
+                  id={`${tabsId}-amount`}
+                  type="text"
+                  inputMode="decimal"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  placeholder="0.00"
+                  className="min-w-0 flex-1 bg-transparent text-base font-medium text-primary tabular-nums outline-none"
+                />
+                {routeMode === "cross_chain_intent" && isUsdcAsset && (
+                  <TezosTokenSelector
+                    selected={selectedToken}
+                    balances={walletTokensQuery.data}
+                    onSelect={(token) => {
+                      setSelectedToken(token);
+                      setErrorMessage(null);
+                    }}
+                  />
+                )}
+              </div>
+              {routeMode === "cross_chain_intent" && !originIsDirectUsdc && (
+                <p className="text-[11px] text-secondary">
+                  Swaps {selectedToken.symbol} → {destSymbol} via LI.FI before depositing.
+                </p>
+              )}
             </div>
 
             {directDepositCtxQuery.data?.isDepositGated && (
