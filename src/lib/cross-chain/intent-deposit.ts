@@ -12,7 +12,7 @@ import {
 } from "viem";
 import { z } from "zod";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
-import { CANONICAL_USDC_BY_CHAIN } from "@/lib/chain-config/chains";
+import { CANONICAL_USDC_BY_CHAIN, TEZOS_X_DEFAULT_DEPOSIT_TOKEN, type TezosXDepositToken } from "@/lib/chain-config/chains";
 import { assertChain, waitForSuccess, withGasMargin, type TxPhase, type TxWalletClient } from "@/lib/vault-actions/tx";
 
 const RELAY_QUOTE_URL = "https://api.relay.link/quote";
@@ -121,6 +121,9 @@ export interface CrossChainIntentQuote {
   originChainId: number;
   destinationChainId: number;
   originToken: Address;
+  originTokenSymbol: string;
+  originTokenDecimals: number;
+  originIsNative: boolean;
   destinationAsset: Address;
   destinationVault: Address;
   recipient: Address;
@@ -146,6 +149,8 @@ export interface FetchCrossChainQuoteParams {
   /** Exact amount of `destinationAsset` (in base units on destinationChainId) to deposit into the vault. */
   destinationDepositAmount: bigint;
   originPublicClient: PublicClient;
+  /** Origin token on Tezos X (42793). Defaults to canonical USDC. */
+  originToken?: TezosXDepositToken | undefined;
 }
 
 function parseValueBigInt(raw: string | number | undefined): bigint {
@@ -255,6 +260,9 @@ async function quoteViaRelay(params: FetchCrossChainQuoteParams): Promise<CrossC
     originChainId: ETHERLINK_CHAIN_ID,
     destinationChainId: params.destinationChainId,
     originToken: originUsdc.address,
+    originTokenSymbol: originUsdc.symbol,
+    originTokenDecimals: originUsdc.decimals,
+    originIsNative: false,
     destinationAsset: destAsset,
     destinationVault: destVault,
     recipient: account,
@@ -268,9 +276,7 @@ async function quoteViaRelay(params: FetchCrossChainQuoteParams): Promise<CrossC
 }
 
 async function quoteViaLifi(params: FetchCrossChainQuoteParams): Promise<CrossChainIntentQuote> {
-  const originUsdc = CANONICAL_USDC_BY_CHAIN[ETHERLINK_CHAIN_ID];
-  if (!originUsdc) throw new Error("Origin USDC configuration missing for Tezos X (42793).");
-
+  const originToken = params.originToken ?? TEZOS_X_DEFAULT_DEPOSIT_TOKEN;
   const account = getAddress(params.account);
   const destVault = getAddress(params.destinationVault);
   const destAsset = getAddress(params.destinationAsset);
@@ -286,7 +292,7 @@ async function quoteViaLifi(params: FetchCrossChainQuoteParams): Promise<CrossCh
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       fromChain: ETHERLINK_CHAIN_ID,
-      fromToken: originUsdc.address,
+      fromToken: originToken.address,
       fromAddress: account,
       toChain: params.destinationChainId,
       toToken: destAsset,
@@ -314,27 +320,30 @@ async function quoteViaLifi(params: FetchCrossChainQuoteParams): Promise<CrossCh
   }
 
   const originAmountIn = BigInt(parsed.estimate.fromAmount);
-  const approvalAddress = getAddress(parsed.estimate.approvalAddress);
-  const allowance = await params.originPublicClient.readContract({
-    address: originUsdc.address,
-    abi: erc20Abi,
-    functionName: "allowance",
-    args: [account, approvalAddress],
-  });
-
   const txs: CrossChainPreparedTx[] = [];
-  if (allowance < originAmountIn) {
-    // Exact approval only — never infinite approval.
-    txs.push({
-      step: "approve",
-      to: originUsdc.address,
-      data: encodeFunctionData({
-        abi: erc20Abi,
-        functionName: "approve",
-        args: [approvalAddress, originAmountIn],
-      }),
-      value: 0n,
+
+  if (!originToken.isNative) {
+    const approvalAddress = getAddress(parsed.estimate.approvalAddress);
+    const allowance = await params.originPublicClient.readContract({
+      address: originToken.address,
+      abi: erc20Abi,
+      functionName: "allowance",
+      args: [account, approvalAddress],
     });
+
+    if (allowance < originAmountIn) {
+      // Exact approval only — never infinite approval.
+      txs.push({
+        step: "approve",
+        to: originToken.address,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [approvalAddress, originAmountIn],
+        }),
+        value: 0n,
+      });
+    }
   }
 
   txs.push({
@@ -350,7 +359,10 @@ async function quoteViaLifi(params: FetchCrossChainQuoteParams): Promise<CrossCh
     provider: "lifi",
     originChainId: ETHERLINK_CHAIN_ID,
     destinationChainId: params.destinationChainId,
-    originToken: originUsdc.address,
+    originToken: originToken.address,
+    originTokenSymbol: originToken.symbol,
+    originTokenDecimals: originToken.decimals,
+    originIsNative: originToken.isNative,
     destinationAsset: destAsset,
     destinationVault: destVault,
     recipient: account,
@@ -364,15 +376,25 @@ async function quoteViaLifi(params: FetchCrossChainQuoteParams): Promise<CrossCh
 }
 
 /**
- * Requests a 1-click cross-chain intent quote from Tezos X (42793) to an external Vault V2 (8453 / 1).
- * Uses Relay (`EXACT_OUTPUT` + `[approve, deposit]`) as primary and falls back to LI.FI Composer.
+ * Requests a 1-click deposit quote from Tezos X (42793) into either a same-chain V1.1 vault (`42793`)
+ * or a cross-chain Vault V2 (`8453` / `1`).
+ * - `USDC -> USDC` cross-chain uses Relay primary with LI.FI Composer fallback.
+ * - Non-USDC origin tokens (`XTZ`, `WXTZ`, `WETH`) or same-chain swap+deposit use LI.FI Composer directly.
  */
 export async function fetchCrossChainIntentQuote(params: FetchCrossChainQuoteParams): Promise<CrossChainIntentQuote> {
+  const originToken = params.originToken ?? TEZOS_X_DEFAULT_DEPOSIT_TOKEN;
+  const isCrossChainUsdc =
+    params.destinationChainId !== ETHERLINK_CHAIN_ID && originToken.symbol === "USDC" && !originToken.isNative;
+
+  if (!isCrossChainUsdc) {
+    return quoteViaLifi({ ...params, originToken });
+  }
+
   try {
     return await quoteViaRelay(params);
   } catch (relayErr) {
     try {
-      return await quoteViaLifi(params);
+      return await quoteViaLifi({ ...params, originToken });
     } catch (lifiErr) {
       const rMsg = relayErr instanceof Error ? relayErr.message : "Relay unavailable";
       const lMsg = lifiErr instanceof Error ? lifiErr.message : "LI.FI unavailable";
@@ -434,14 +456,16 @@ export async function executeCrossChainIntentDeposit(
     })
     .catch(() => null);
 
-  const originBalance = await originPublicClient.readContract({
-    address: quote.originToken,
-    abi: erc20Abi,
-    functionName: "balanceOf",
-    args: [account.address],
-  });
+  const originBalance = quote.originIsNative
+    ? await originPublicClient.getBalance({ address: account.address })
+    : await originPublicClient.readContract({
+        address: quote.originToken,
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [account.address],
+      });
   if (originBalance < quote.originAmountIn) {
-    throw new Error("Insufficient USDC balance on Tezos X to cover deposit and cross-chain solver fee.");
+    throw new Error(`Insufficient ${quote.originTokenSymbol} balance on Tezos X to cover deposit and fees.`);
   }
 
   let approveHash: Hash | undefined;

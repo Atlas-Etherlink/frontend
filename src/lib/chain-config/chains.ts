@@ -43,6 +43,51 @@ export const CANONICAL_USDC_BY_CHAIN: Record<number, { address: Address; decimal
   },
 };
 
+export interface TezosXDepositToken {
+  symbol: "USDC" | "XTZ" | "WXTZ" | "WETH";
+  name: string;
+  address: Address;
+  decimals: number;
+  isNative: boolean;
+}
+
+/**
+ * Supported origin tokens for Tezos X (42793) wallets when depositing via LI.FI or directly.
+ * USDT is intentionally excluded (discontinued on Tezos).
+ */
+export const TEZOS_X_DEPOSIT_TOKENS: readonly TezosXDepositToken[] = [
+  {
+    symbol: "USDC",
+    name: "USD Coin",
+    address: "0x796Ea11Fa2dD751eD01b53C372fFDB4AAa8f00F9",
+    decimals: 6,
+    isNative: false,
+  },
+  {
+    symbol: "XTZ",
+    name: "Tez (native)",
+    address: "0x0000000000000000000000000000000000000000",
+    decimals: 18,
+    isNative: true,
+  },
+  {
+    symbol: "WXTZ",
+    name: "Wrapped XTZ",
+    address: "0xc9B53AB2679f573e480d01e0f49e2B5CFB7a3EAb",
+    decimals: 18,
+    isNative: false,
+  },
+  {
+    symbol: "WETH",
+    name: "Wrapped Ether",
+    address: "0xfc24f770F94edBca6D6f885E12d4317320BcB401",
+    decimals: 18,
+    isNative: false,
+  },
+];
+
+export const TEZOS_X_DEFAULT_DEPOSIT_TOKEN = TEZOS_X_DEPOSIT_TOKENS[0]!;
+
 export function getExecutionChain(chainId: number): Chain | null {
   return EXECUTION_CHAINS[chainId] ?? null;
 }
