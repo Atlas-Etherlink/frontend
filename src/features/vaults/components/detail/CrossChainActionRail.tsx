@@ -406,7 +406,30 @@ export function CrossChainActionRail({
                 {quoteQuery.isLoading ? (
                   <p className="text-secondary">Fetching Relay / LI.FI cross-chain solver quote…</p>
                 ) : quoteQuery.isError ? (
-                  <p className="text-red-800">{quoteQuery.error instanceof Error ? quoteQuery.error.message : "Solver quote unavailable."}</p>
+                  <div className="space-y-2 text-amber-950">
+                    <p className="font-medium">
+                      1-click solver liquidity from Tezos X (42793) to {chainDisplayName(vault.chain_id)} is currently unavailable.
+                    </p>
+                    <p className="text-secondary">
+                      Bridge {destSymbol} to your wallet via the{" "}
+                      <a
+                        href="https://bridge.etherlink.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-primary underline"
+                      >
+                        official Etherlink Bridge ↗
+                      </a>
+                      , then deposit directly on {chainDisplayName(vault.chain_id)}:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setRouteMode("direct_target_chain")}
+                      className="w-full rounded-md border border-border bg-surface py-1.5 text-xs font-medium text-primary hover:bg-surface-hover cursor-pointer"
+                    >
+                      Use Direct Deposit on {chainDisplayName(vault.chain_id)}
+                    </button>
+                  </div>
                 ) : quoteQuery.data ? (
                   <>
                     <div className="flex justify-between">
