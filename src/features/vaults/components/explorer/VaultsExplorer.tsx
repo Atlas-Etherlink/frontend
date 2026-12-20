@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import React from "react";
+import React, { useEffect, useMemo } from "react";
 import { getCrossChainOpportunities, getVaultOpportunities } from "../../api/get-vaults";
 import { useVaultFilters } from "../../hooks/useVaultFilters";
 import type { VaultOpportunity } from "../../types";
@@ -9,31 +9,82 @@ import { VaultsFilterBar } from "./VaultsFilterBar";
 import { VaultsPagination } from "./VaultsPagination";
 import { VaultsTable } from "./VaultsTable";
 
-type ExplorerSource = "approved" | "crossChain";
+type ExplorerSource = "unified" | "approved" | "crossChain";
 
 interface VaultsExplorerProps {
   title?: string;
-  /** "approved": reviewed Tezos X vaults. "crossChain": read-only rows on other chains. */
   source?: ExplorerSource;
+  onTotalDepositsChange?: ((totalUsd: number | null) => void) | undefined;
 }
 
-const SOURCES: Record<
-  ExplorerSource,
-  { queryKey: readonly string[]; fetch: () => Promise<{ items: VaultOpportunity[]; policy_notice: string }> }
-> = {
-  approved: { queryKey: ["atlas", "vaults", "v1"], fetch: getVaultOpportunities },
-  crossChain: { queryKey: ["atlas", "opportunities", "v1"], fetch: getCrossChainOpportunities },
-};
-
-export function VaultsExplorer({ title = "Vaults", source = "approved" }: VaultsExplorerProps) {
-  const config = SOURCES[source];
+export function VaultsExplorer({
+  title = "Vaults",
+  source = "unified",
+  onTotalDepositsChange,
+}: VaultsExplorerProps) {
+  const isUnified = source === "unified";
+  const isApproved = source === "approved";
   const isCrossChain = source === "crossChain";
-  const headingId = isCrossChain ? "cross-chain-heading" : "markets-heading";
 
-  const vaultsQuery = useQuery({
-    queryKey: config.queryKey,
-    queryFn: config.fetch,
+  const approvedQuery = useQuery({
+    queryKey: ["atlas", "vaults", "v1"],
+    queryFn: getVaultOpportunities,
+    enabled: isUnified || isApproved,
   });
+
+  const opportunitiesQuery = useQuery({
+    queryKey: ["atlas", "opportunities", "v1"],
+    queryFn: getCrossChainOpportunities,
+    enabled: isUnified || isCrossChain,
+  });
+
+  const combinedItems = useMemo<VaultOpportunity[]>(() => {
+    if (isApproved) return approvedQuery.data?.items ?? [];
+    if (isCrossChain) return opportunitiesQuery.data?.items ?? [];
+    const seen = new Set<string>();
+    const merged: VaultOpportunity[] = [];
+    for (const v of [...(approvedQuery.data?.items ?? []), ...(opportunitiesQuery.data?.items ?? [])]) {
+      const key = `${v.chain_id}:${v.vault_address.toLowerCase()}:${v.version}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(v);
+    }
+    return merged;
+  }, [isApproved, isCrossChain, approvedQuery.data, opportunitiesQuery.data]);
+
+  const totalDepositsUsd = useMemo(() => {
+    let sum = 0;
+    let found = false;
+    for (const v of combinedItems) {
+      const usd = v.metrics.tvl_usd;
+      if (typeof usd === "number" && Number.isFinite(usd) && usd > 0) {
+        sum += usd;
+        found = true;
+      }
+    }
+    return found ? sum : null;
+  }, [combinedItems]);
+
+  useEffect(() => {
+    onTotalDepositsChange?.(totalDepositsUsd);
+  }, [onTotalDepositsChange, totalDepositsUsd]);
+
+  const isLoading = isUnified
+    ? approvedQuery.isLoading && opportunitiesQuery.isLoading
+    : isApproved
+      ? approvedQuery.isLoading
+      : opportunitiesQuery.isLoading;
+
+  const isError = isUnified
+    ? approvedQuery.isError && opportunitiesQuery.isError && combinedItems.length === 0
+    : isApproved
+      ? approvedQuery.isError && !approvedQuery.data
+      : opportunitiesQuery.isError && !opportunitiesQuery.data;
+
+  const handleRetry = () => {
+    if (isUnified || isApproved) approvedQuery.refetch();
+    if (isUnified || isCrossChain) opportunitiesQuery.refetch();
+  };
 
   const {
     query,
@@ -45,6 +96,8 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
     handleSearchChange,
     assetFilter,
     setAssetFilter,
+    curatorFilter,
+    setCuratorFilter,
     riskFilter,
     setRiskFilter,
     versionFilter,
@@ -53,80 +106,69 @@ export function VaultsExplorer({ title = "Vaults", source = "approved" }: Vaults
     setChainFilter,
     chainOptions,
     assetOptions,
+    curatorOptions,
     sortedVaults,
     paginatedVaults,
     totalPages,
-  } = useVaultFilters(vaultsQuery.data?.items ?? []);
+  } = useVaultFilters(combinedItems);
+
+  const hasData = isUnified
+    ? Boolean(approvedQuery.data || opportunitiesQuery.data)
+    : isApproved
+      ? Boolean(approvedQuery.data)
+      : Boolean(opportunitiesQuery.data);
 
   return (
-    <section aria-labelledby={headingId} className="scroll-mt-20 space-y-3">
-      <VaultsFilterBar
-        title={title}
-        headingId={headingId}
-        query={query}
-        onSearchChange={handleSearchChange}
-        assetOptions={assetOptions}
-        assetFilter={assetFilter}
-        onAssetChange={setAssetFilter}
-        riskFilter={riskFilter}
-        onRiskChange={isCrossChain ? undefined : setRiskFilter}
-        versionFilter={versionFilter}
-        onVersionChange={setVersionFilter}
-        chainOptions={isCrossChain ? chainOptions : []}
-        chainFilter={chainFilter}
-        onChainChange={isCrossChain ? setChainFilter : undefined}
-        resultCount={vaultsQuery.data ? sortedVaults.length : undefined}
-        onClearFilters={() => {
-          handleSearchChange("");
-          setAssetFilter("");
-          setRiskFilter("");
-          setVersionFilter("");
-          setChainFilter("");
-        }}
-      />
+    <section aria-label={title} className="space-y-3">
+      <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+        <VaultsFilterBar
+          query={query}
+          onSearchChange={handleSearchChange}
+          assetOptions={assetOptions}
+          assetFilter={assetFilter}
+          onAssetChange={setAssetFilter}
+          curatorOptions={curatorOptions}
+          curatorFilter={curatorFilter}
+          onCuratorChange={setCuratorFilter}
+          riskFilter={riskFilter}
+          onRiskChange={isApproved ? setRiskFilter : undefined}
+          versionFilter={versionFilter}
+          onVersionChange={setVersionFilter}
+          chainOptions={chainOptions}
+          chainFilter={chainFilter}
+          onChainChange={setChainFilter}
+          onClearFilters={() => {
+            handleSearchChange("");
+            setAssetFilter("");
+            setCuratorFilter("");
+            setRiskFilter("");
+            setVersionFilter("");
+            setChainFilter("");
+          }}
+        />
 
-      {vaultsQuery.isError && vaultsQuery.data && (
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
-          Could not refresh the catalog. Showing the last loaded data, which may be out of date.{" "}
-          <button type="button" onClick={() => vaultsQuery.refetch()} className="font-semibold underline cursor-pointer">
-            Retry
-          </button>
-        </p>
-      )}
+        <VaultsTable
+          embedded
+          vaults={paginatedVaults}
+          isLoading={isLoading}
+          isError={isError}
+          onRetry={handleRetry}
+          sortKey={sortKey}
+          sortDirection={sortDirection}
+          onSort={handleSort}
+          interactive={true}
+          caption="Morpho vaults across Tezos X, Base, and Ethereum"
+          emptyMessage={
+            versionFilter === "midnight"
+              ? "No Midnight pools available."
+              : query || assetFilter || curatorFilter || riskFilter || versionFilter || chainFilter !== ""
+                ? "No vaults match your filters."
+                : "No vaults available."
+          }
+        />
+      </div>
 
-      {isCrossChain && (
-        <p
-          role="note"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
-        >
-          <strong>Curated Top 10 for Tezos X Users · Not depositable from Tezos X</strong> via direct native ERC-4626
-          calls. Ranked by net yield after vault fees, instant withdrawable liquidity, low destination gas (Base &amp;
-          Ethereum), and non-gated retail access. Click any pool to inspect full fee drag and deposit cross-chain.
-        </p>
-      )}
-
-      <VaultsTable
-        vaults={paginatedVaults}
-        isLoading={vaultsQuery.isLoading}
-        isError={vaultsQuery.isError && !vaultsQuery.data}
-        onRetry={() => vaultsQuery.refetch()}
-        sortKey={sortKey}
-        sortDirection={sortDirection}
-        onSort={handleSort}
-        interactive={true}
-        caption={isCrossChain ? "Cross-chain Morpho V2 and Midnight opportunities" : "Approved Tezos X vaults"}
-        emptyMessage={
-          versionFilter === "midnight"
-            ? "No Morpho Midnight pools available in the current snapshot."
-            : query || assetFilter || riskFilter || versionFilter || chainFilter !== ""
-              ? "No vaults match the current search and filters."
-              : isCrossChain
-                ? "No cross-chain opportunities."
-                : "No approved vaults yet."
-        }
-      />
-
-      {vaultsQuery.data && (
+      {hasData && totalPages > 1 && (
         <VaultsPagination
           currentPage={currentPage}
           totalPages={totalPages}

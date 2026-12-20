@@ -37,7 +37,7 @@ describe("VaultsTable", () => {
   it("shows loading, error with retry, and empty states", () => {
     const onRetry = vi.fn();
     const { rerender } = render(<VaultsTable {...base} vaults={[]} onSort={vi.fn()} isLoading />);
-    expect(screen.getByText(/Loading vault opportunities/)).toBeInTheDocument();
+    expect(screen.getByText(/Loading vaults/)).toBeInTheDocument();
     rerender(<VaultsTable {...base} vaults={[]} onSort={vi.fn()} isError onRetry={onRetry} />);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalled();
@@ -45,17 +45,16 @@ describe("VaultsTable", () => {
     expect(screen.getByText("Nothing here")).toBeInTheDocument();
   });
 
-  it("renders Unavailable for missing metrics and links the vault name", () => {
+  it("renders em-dashes for missing metrics and links the vault name", () => {
     render(<VaultsTable {...base} vaults={[nullVault]} onSort={vi.fn()} />);
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
     expect(screen.getByRole("link", { name: "Null Vault" })).toHaveAttribute("href", "/vaults/42793/0xabc");
     expect(screen.getByText("V1.1")).toBeInTheDocument();
-    expect(screen.getByText(/Updated Unavailable/)).toBeInTheDocument();
   });
 
-  it("renders explicit V1.1, V2, and Midnight version badges", () => {
+  it("renders explicit V1.1, V2, and Midnight version badges and +N exposure overflow", () => {
     const rows: VaultOpportunity[] = [
-      { ...nullVault, vault_address: "0x1", name: "Etherlink Vault", version: "v1.1" },
+      { ...nullVault, vault_address: "0x1", name: "Etherlink Vault", version: "v1.1", exposure: ["mBASIS", "mTBILL", "mMEV", "WETH", "cbBTC", "wstETH"] },
       { ...nullVault, vault_address: "0x2", name: "Base Vault", version: "v2" },
       { ...nullVault, vault_address: "0x3", name: "Fixed Term Pool", version: "midnight" },
     ];
@@ -63,5 +62,6 @@ describe("VaultsTable", () => {
     expect(screen.getByText("V1.1")).toBeInTheDocument();
     expect(screen.getByText("V2")).toBeInTheDocument();
     expect(screen.getByText("Midnight")).toBeInTheDocument();
+    expect(screen.getByText("+2")).toBeInTheDocument();
   });
 });

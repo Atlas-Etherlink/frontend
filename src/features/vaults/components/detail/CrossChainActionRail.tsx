@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { erc20Abi, formatUnits, getAddress, type Address } from "viem";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
 import { CANONICAL_USDC_BY_CHAIN, chainDisplayName } from "@/lib/chain-config/chains";
@@ -26,6 +27,10 @@ import type { VaultOpportunity } from "../../types";
 type Tab = "deposit" | "withdraw";
 type DepositRouteMode = "cross_chain_intent" | "direct_target_chain";
 
+interface PendingModal {
+  kind: "deposit" | "withdraw" | "redeem";
+}
+
 export function CrossChainActionRail({
   vault,
   v2Detail,
@@ -36,15 +41,26 @@ export function CrossChainActionRail({
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("deposit");
   const isUsdcAsset = (vault.asset?.symbol ?? "").toUpperCase() === "USDC";
+  // Default silently to Tezos X 1-click for USDC vaults; direct fallback lives inside the confirmation modal if solver liquidity is offline.
   const [routeMode, setRouteMode] = useState<DepositRouteMode>(
     isUsdcAsset ? "cross_chain_intent" : "direct_target_chain",
   );
   const [amountInput, setAmountInput] = useState("");
+  const [modal, setModal] = useState<PendingModal | null>(null);
   const [ackChecked, setAckChecked] = useState(false);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [receiptInfo, setReceiptInfo] = useState<{ chainId: number; hash: string; summary: string } | null>(null);
+  const [receiptInfo, setReceiptInfo] = useState<{ chainId: number; hash: string; summary: string; showBridgeBack?: boolean } | null>(null);
   const tabsId = useId();
+
+  useEffect(() => {
+    if (!modal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busyMessage) setModal(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [modal, busyMessage]);
 
   const activeChainId = tab === "deposit" && routeMode === "cross_chain_intent" ? ETHERLINK_CHAIN_ID : vault.chain_id;
   const wallet = useTxWallet(activeChainId);
@@ -65,7 +81,6 @@ export function CrossChainActionRail({
   const mgmtFee = v2Detail?.managementFeeRatio ?? vault.metrics.management_fee ?? null;
   const netApy = vault.metrics.net_apy ?? vault.metrics.native_apy ?? null;
 
-  // Read Tezos X USDC balance when in cross-chain solver mode
   const tezosUsdc = CANONICAL_USDC_BY_CHAIN[ETHERLINK_CHAIN_ID]!;
   const originBalanceQuery = useQuery({
     queryKey: ["atlas", "tezosx-usdc-balance", account?.toLowerCase()],
@@ -80,7 +95,6 @@ export function CrossChainActionRail({
       }),
   });
 
-  // Live Relay / LI.FI solver quote
   const quoteQuery = useQuery({
     queryKey: [
       "atlas",
@@ -96,7 +110,8 @@ export function CrossChainActionRail({
       Boolean(destAssetAddr) &&
       tab === "deposit" &&
       routeMode === "cross_chain_intent" &&
-      validAmount !== null,
+      validAmount !== null &&
+      modal?.kind === "deposit",
     staleTime: 20_000,
     retry: 0,
     queryFn: () =>
@@ -110,7 +125,6 @@ export function CrossChainActionRail({
       }),
   });
 
-  // Direct target-chain deposit context (includes V2 gate verification)
   const directDepositCtxQuery = useQuery({
     queryKey: ["atlas", "v2-deposit-ctx", vault.chain_id, destVaultAddr, account?.toLowerCase()],
     enabled: Boolean(account) && tab === "deposit" && routeMode === "direct_target_chain",
@@ -118,7 +132,6 @@ export function CrossChainActionRail({
     queryFn: () => morphoV2Adapter.readDepositContext(vault.chain_id, destVaultAddr, account!, vault.asset?.address ?? null),
   });
 
-  // Target-chain withdraw context
   const withdrawCtxQuery = useQuery({
     queryKey: [
       "atlas",
@@ -151,12 +164,25 @@ export function CrossChainActionRail({
 
   const isEthereumSmallDeposit = vault.chain_id === 1 && typedFloat !== null && typedFloat > 0 && typedFloat < 500;
   const estAnnualNetTokens = typedFloat !== null && netApy !== null ? typedFloat * netApy : null;
+  const wCtx = withdrawCtxQuery.data;
+  const maxExitNow = wCtx ? withdrawableNow(wCtx) : 0n;
+  const activeDepositBalance =
+    routeMode === "cross_chain_intent" ? originBalanceQuery.data : directDepositCtxQuery.data?.assetBalance;
+  const activeDepositDecimals =
+    routeMode === "cross_chain_intent" ? tezosUsdc.decimals : (directDepositCtxQuery.data?.assetDecimals ?? destDecimals);
+
+  const feeSummaryLabel =
+    perfFee !== null && mgmtFee !== null
+      ? `${(perfFee * 100).toFixed(perfFee % 0.01 === 0 ? 0 : 1)}% perf · ${(mgmtFee * 100).toFixed(mgmtFee === 0 ? 0 : 2)}% mgmt`
+      : perfFee !== null
+        ? `${(perfFee * 100).toFixed(perfFee % 0.01 === 0 ? 0 : 1)}% perf`
+        : "—";
 
   const requireAckOrRecord = (): boolean => {
     if (!account) return false;
     if (alreadyAcked) return true;
     if (!ackChecked) {
-      setErrorMessage("Please review and confirm the cross-chain unreviewed pool disclosure before signing.");
+      setErrorMessage("Please confirm the disclosure checkbox before signing.");
       return false;
     }
     recordCrossChainAcknowledgement(account);
@@ -170,7 +196,7 @@ export function CrossChainActionRail({
     setReceiptInfo(null);
     try {
       if (wallet.wrongNetwork) {
-        setBusyMessage("Switching wallet to Tezos X Mainnet (42793)…");
+        setBusyMessage("Switching to Tezos X…");
         await wallet.switchNetwork(ETHERLINK_CHAIN_ID);
       }
       const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
@@ -180,17 +206,18 @@ export function CrossChainActionRail({
         walletClient,
         quote: quoteQuery.data,
         onProgress: (p) => {
-          const label = p.step === "approve" ? "exact USDC approval" : `${quoteQuery.data.provider.toUpperCase()} cross-chain deposit`;
-          if (p.phase === "simulating") setBusyMessage(`Simulating ${label} on Tezos X…`);
-          if (p.phase === "signing") setBusyMessage(`Confirm ${label} in your wallet…`);
-          if (p.phase === "pending") setBusyMessage("Waiting for Tezos X receipt…");
+          const label = p.step === "approve" ? "USDC approval" : "deposit";
+          if (p.phase === "simulating") setBusyMessage(`Simulating ${label}…`);
+          if (p.phase === "signing") setBusyMessage(`Confirm ${label} in wallet…`);
+          if (p.phase === "pending") setBusyMessage("Waiting for confirmation…");
         },
       });
       setAmountInput("");
+      setModal(null);
       setReceiptInfo({
         chainId: ETHERLINK_CHAIN_ID,
         hash: res.originTxHash,
-        summary: `Submitted via ${res.provider.toUpperCase()}. Vault V2 shares on ${targetChainLabel} mint directly to ${account.slice(0, 6)}…${account.slice(-4)}.`,
+        summary: `Submitted via ${res.provider.toUpperCase()}. Shares mint on ${targetChainLabel}.`,
       });
       await queryClient.invalidateQueries({ queryKey: ["atlas"] });
     } catch (err) {
@@ -203,7 +230,7 @@ export function CrossChainActionRail({
   const handleDirectTargetDeposit = async () => {
     if (!account || !validAmount || !directDepositCtxQuery.data) return;
     if (directDepositCtxQuery.data.isDepositGated) {
-      setErrorMessage("This Vault V2 has an on-chain KYC/permission enter-gate and cannot accept public deposits.");
+      setErrorMessage("This vault enforces an on-chain KYC/permission gate.");
       return;
     }
     if (!requireAckOrRecord()) return;
@@ -216,7 +243,7 @@ export function CrossChainActionRail({
     }
     try {
       if (wallet.wrongNetwork) {
-        setBusyMessage(`Switching wallet to ${targetChainLabel}…`);
+        setBusyMessage(`Switching to ${targetChainLabel}…`);
         await wallet.switchNetwork(vault.chain_id);
       }
       const walletClient = await wallet.getWalletClient(vault.chain_id);
@@ -229,17 +256,18 @@ export function CrossChainActionRail({
         amount: validAmount,
         needsApproval: ctx.allowance < validAmount,
         onProgress: (p) => {
-          const label = p.step === "approve" ? `exact ${ctx.assetSymbol} approval` : "Vault V2 deposit";
-          if (p.phase === "simulating") setBusyMessage(`Simulating ${label} on ${targetChainLabel}…`);
-          if (p.phase === "signing") setBusyMessage(`Confirm ${label} in your wallet…`);
-          if (p.phase === "pending") setBusyMessage("Waiting for on-chain confirmation…");
+          const label = p.step === "approve" ? `${ctx.assetSymbol} approval` : "deposit";
+          if (p.phase === "simulating") setBusyMessage(`Simulating ${label}…`);
+          if (p.phase === "signing") setBusyMessage(`Confirm ${label} in wallet…`);
+          if (p.phase === "pending") setBusyMessage("Waiting for confirmation…");
         },
       });
       setAmountInput("");
+      setModal(null);
       setReceiptInfo({
         chainId: vault.chain_id,
         hash: res.depositHash,
-        summary: `Deposited into Vault V2 on ${targetChainLabel}.`,
+        summary: `Deposited into vault on ${targetChainLabel}.`,
       });
       await queryClient.invalidateQueries({ queryKey: ["atlas"] });
     } catch (err) {
@@ -261,19 +289,18 @@ export function CrossChainActionRail({
     }
     const plan = morphoV2Adapter.planWithdraw(targetAssets, ctx);
     if (!plan.ok) {
-      const msg =
+      setErrorMessage(
         plan.issue === "no-position"
-          ? "No active shares held in this vault."
+          ? "No active position in this vault."
           : plan.issue === "exceeds-liquidity"
-            ? "Amount exceeds current Vault V2 withdrawable liquidity."
-            : "Amount exceeds your current position.";
-      setErrorMessage(msg);
+            ? "Amount exceeds withdrawable liquidity."
+            : "Amount exceeds your position.",
+      );
       return;
     }
-
     try {
       if (wallet.wrongNetwork) {
-        setBusyMessage(`Switching wallet to ${targetChainLabel}…`);
+        setBusyMessage(`Switching to ${targetChainLabel}…`);
         await wallet.switchNetwork(vault.chain_id);
       }
       const walletClient = await wallet.getWalletClient(vault.chain_id);
@@ -284,19 +311,20 @@ export function CrossChainActionRail({
         vault: destVaultAddr,
         call: plan.call,
         onProgress: (p) => {
-          const label = plan.full ? "full share redemption" : "partial withdrawal";
-          if (p.phase === "simulating") setBusyMessage(`Simulating ${label} on ${targetChainLabel}…`);
-          if (p.phase === "signing") setBusyMessage(`Confirm ${label} in your wallet…`);
-          if (p.phase === "pending") setBusyMessage("Waiting for on-chain confirmation…");
+          if (p.phase === "simulating") setBusyMessage("Simulating withdrawal…");
+          if (p.phase === "signing") setBusyMessage("Confirm withdrawal in wallet…");
+          if (p.phase === "pending") setBusyMessage("Waiting for confirmation…");
         },
       });
       setAmountInput("");
+      setModal(null);
       setReceiptInfo({
         chainId: vault.chain_id,
         hash: res.hash,
         summary: plan.full
-          ? `Redeemed all Vault V2 shares on ${targetChainLabel}.`
+          ? `Redeemed all shares on ${targetChainLabel}.`
           : `Withdrew ${destSymbol} on ${targetChainLabel}.`,
+        showBridgeBack: true,
       });
       await queryClient.invalidateQueries({ queryKey: ["atlas"] });
     } catch (err) {
@@ -306,110 +334,252 @@ export function CrossChainActionRail({
     }
   };
 
-  const wCtx = withdrawCtxQuery.data;
-  const maxExitNow = wCtx ? withdrawableNow(wCtx) : 0n;
-  const activeDepositBalance =
-    routeMode === "cross_chain_intent" ? originBalanceQuery.data : directDepositCtxQuery.data?.assetBalance;
-  const activeDepositDecimals =
-    routeMode === "cross_chain_intent" ? tezosUsdc.decimals : (directDepositCtxQuery.data?.assetDecimals ?? destDecimals);
+  const openModal = (kind: PendingModal["kind"]) => {
+    setErrorMessage(null);
+    setModal({ kind });
+  };
 
-  return (
-    <aside aria-label="Cross-chain deposit and withdraw" className="space-y-4 lg:sticky lg:top-20">
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-950">
-        <p className="text-sm font-semibold">Automated Screen · Unreviewed External Pool</p>
-        <p className="mt-1 text-xs leading-relaxed opacity-90">
-          This Morpho Vault V2 runs on {targetChainLabel}. It passed Atlas&apos;s automated liquidity, fee, and warning
-          gates, not a manual security review.
-        </p>
-        <a href="#risk" className="mt-2 inline-block text-xs font-semibold underline underline-offset-2">
-          Read policy &amp; risks
-        </a>
-      </div>
+  const modalContent =
+    typeof document !== "undefined" && modal
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${tabsId}-modal-title`}
+            className="fixed inset-0 z-100 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+            onClick={() => {
+              if (!busyMessage) setModal(null);
+            }}
+          >
+            <div
+              className="w-full max-w-md rounded-xl border border-border bg-surface p-5 shadow-popover space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h2 id={`${tabsId}-modal-title`} className="text-base font-semibold text-primary">
+                  {modal.kind === "deposit" ? "Review Deposit & Fees" : "Review Withdrawal & Fees"}
+                </h2>
+                <button
+                  type="button"
+                  disabled={Boolean(busyMessage)}
+                  onClick={() => setModal(null)}
+                  aria-label="Close modal"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-secondary hover:bg-surface-muted hover:text-primary cursor-pointer"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+                    <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
 
-      {/* Always-visible 4-Layer Cross-Chain & Vault Fee Transparency Box */}
-      <section
-        aria-label="Cross-chain and vault fee breakdown"
-        className="rounded-lg border border-border bg-surface p-4 space-y-2.5 text-xs"
-      >
-        <div className="flex items-center justify-between border-b border-border-subtle pb-2">
-          <h2 className="text-sm font-semibold text-primary">Cross-Chain &amp; Vault Fees</h2>
-          <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-secondary">
-            0% Atlas fee
-          </span>
-        </div>
+              <div className="flex items-center justify-between rounded-lg bg-surface-muted px-3.5 py-2.5 text-sm">
+                <span className="text-secondary">
+                  {modal.kind === "deposit" ? "Deposit" : modal.kind === "redeem" ? "Full exit" : "Withdraw"}
+                </span>
+                <span className="font-semibold text-primary tabular-nums">
+                  {modal.kind === "redeem" && wCtx
+                    ? formatTokenAmount(wCtx.positionAssets, wCtx.assetDecimals, wCtx.assetSymbol, { compact: false })
+                    : `${amountInput || "0"} ${destSymbol}`}
+                </span>
+              </div>
 
-        <dl className="space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <dt className="text-secondary">1. Tezos X origin gas (42793)</dt>
-            <dd className="text-right font-mono font-medium text-primary tabular-nums">&lt; 0.01 XTZ (&lt; $0.01)</dd>
-          </div>
+              {/* Crisp 4-Layer Cross-Chain & Vault Fee Breakdown */}
+              <dl className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-secondary">
+                    {modal.kind === "deposit" && routeMode === "cross_chain_intent"
+                      ? "Tezos X gas"
+                      : `${targetChainLabel} gas`}
+                  </dt>
+                  <dd className="whitespace-nowrap font-mono font-medium text-primary tabular-nums">
+                    {modal.kind === "deposit" && routeMode === "cross_chain_intent"
+                      ? "< 0.01 XTZ (< $0.01)"
+                      : vault.chain_id === 8453
+                        ? "~$0.01 – $0.03"
+                        : "~$1.50 – $6.00"}
+                  </dd>
+                </div>
 
-          <div className="flex items-start justify-between gap-2">
-            <dt className="text-secondary">
-              2. Bridge / solver fee ({routeMode === "cross_chain_intent" ? "1-click intent" : "direct / official bridge"})
-            </dt>
-            <dd className="text-right font-mono font-medium text-primary tabular-nums">
-              {routeMode === "cross_chain_intent" ? (
-                quoteQuery.data ? (
+                {modal.kind === "deposit" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary">Bridge / solver fee</dt>
+                    <dd className="whitespace-nowrap font-mono font-medium text-primary tabular-nums">
+                      {routeMode === "cross_chain_intent" ? (
+                        !account ? (
+                          "Quoted on connect"
+                        ) : quoteQuery.isLoading ? (
+                          "Quoting…"
+                        ) : quoteQuery.data ? (
+                          `${quoteQuery.data.estimatedFeeUsd ? `$${quoteQuery.data.estimatedFeeUsd}` : "Included"}${
+                            solverSpreadPct !== null ? ` · ${solverSpreadPct.toFixed(2)}%` : ""
+                          }`
+                        ) : (
+                          "Unavailable"
+                        )
+                      ) : (
+                        "$0 direct"
+                      )}
+                    </dd>
+                  </div>
+                )}
+
+                {modal.kind === "deposit" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-secondary">{targetChainLabel} exit gas</dt>
+                    <dd className="whitespace-nowrap font-mono font-medium text-primary tabular-nums">
+                      {vault.chain_id === 8453 ? "~$0.01 – $0.03" : "~$1.50 – $6.00"}
+                    </dd>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-secondary">Vault fee</dt>
+                  <dd className="whitespace-nowrap font-mono font-medium text-primary tabular-nums">
+                    {feeSummaryLabel}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-border-subtle pt-2.5">
+                  <dt className="font-medium text-primary">Atlas fee</dt>
+                  <dd className="whitespace-nowrap font-mono font-semibold text-primary tabular-nums">0%</dd>
+                </div>
+
+                {modal.kind === "deposit" && (
                   <>
-                    {quoteQuery.data.estimatedFeeUsd ? `$${quoteQuery.data.estimatedFeeUsd}` : ""}
-                    {solverSpreadRaw !== null
-                      ? ` (${formatTokenAmount(solverSpreadRaw, 6, "USDC", { compact: false })}${
-                          solverSpreadPct !== null ? ` · ${solverSpreadPct.toFixed(2)}%` : ""
-                        })`
-                      : quoteQuery.data.estimatedFeeUsd
-                        ? ""
-                        : "Included in quote"}
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="font-medium text-primary">Net APY</dt>
+                      <dd className="whitespace-nowrap font-mono font-semibold text-primary tabular-nums">
+                        {formatApy(netApy)}
+                      </dd>
+                    </div>
+                    {estAnnualNetTokens !== null && estAnnualNetTokens > 0 && (
+                      <div className="flex items-center justify-between gap-3 rounded-md bg-surface-muted px-2.5 py-1.5">
+                        <dt className="text-secondary">Est. yield (1 yr / 1 mo)</dt>
+                        <dd className="whitespace-nowrap font-mono font-medium text-primary tabular-nums">
+                          +{estAnnualNetTokens.toFixed(2)} / +{(estAnnualNetTokens / 12).toFixed(2)} {destSymbol}
+                        </dd>
+                      </div>
+                    )}
                   </>
+                )}
+              </dl>
+
+              {modal.kind === "deposit" && isEthereumSmallDeposit && (
+                <p role="note" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                  Ethereum exit gas (~$1.50–$6.00) is high relative to deposits under 500 {destSymbol}.
+                </p>
+              )}
+
+              {/* Solver fallback inside modal if Tezos X 1-click quote is unavailable */}
+              {modal.kind === "deposit" && routeMode === "cross_chain_intent" && quoteQuery.isError && account && (
+                <div className="rounded-md border border-border bg-surface-muted p-3 text-xs space-y-2">
+                  <p className="text-secondary">
+                    1-click solver liquidity from Tezos X to {targetChainLabel} is offline. Bridge via{" "}
+                    <a
+                      href="https://bridge.etherlink.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-primary underline"
+                    >
+                      Etherlink Bridge ↗
+                    </a>{" "}
+                    or deposit directly on {targetChainLabel}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRouteMode("direct_target_chain")}
+                    className="h-9 w-full rounded-md border border-border bg-surface text-xs font-medium text-primary hover:bg-surface-hover cursor-pointer"
+                  >
+                    Switch to Direct Deposit on {targetChainLabel}
+                  </button>
+                </div>
+              )}
+
+              {modal.kind === "deposit" && !alreadyAcked && account && (
+                <label className="flex items-start gap-2 rounded-md border border-border-subtle bg-surface-muted/60 p-3 text-xs text-secondary cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ackChecked}
+                    onChange={(e) => setAckChecked(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                  />
+                  <span>
+                    {CROSS_CHAIN_UNREVIEWED_POINTS[0]} I understand cross-chain fees and non-custodial risks.
+                  </span>
+                </label>
+              )}
+
+              {errorMessage && (
+                <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">
+                  {errorMessage}
+                </p>
+              )}
+
+              {!account ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModal(null);
+                    wallet.login();
+                  }}
+                  className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover cursor-pointer"
+                >
+                  Connect wallet to continue
+                </button>
+              ) : modal.kind === "deposit" ? (
+                routeMode === "cross_chain_intent" ? (
+                  <button
+                    type="button"
+                    disabled={Boolean(busyMessage) || !quoteQuery.data || (!alreadyAcked && !ackChecked)}
+                    onClick={() => void handleCrossChainDeposit()}
+                    className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
+                  >
+                    {busyMessage ? busyMessage : wallet.wrongNetwork ? "Switch to Tezos X & Sign" : "Confirm & Deposit"}
+                  </button>
                 ) : (
-                  "Quoted before sign"
+                  <button
+                    type="button"
+                    disabled={
+                      Boolean(busyMessage) ||
+                      Boolean(directDepositCtxQuery.data?.isDepositGated) ||
+                      (!alreadyAcked && !ackChecked)
+                    }
+                    onClick={() => void handleDirectTargetDeposit()}
+                    className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
+                  >
+                    {busyMessage
+                      ? busyMessage
+                      : wallet.wrongNetwork
+                        ? `Switch to ${targetChainLabel} & Sign`
+                        : "Confirm & Deposit"}
+                  </button>
                 )
               ) : (
-                "$0 direct (LZ fee if bridging)"
+                <button
+                  type="button"
+                  disabled={Boolean(busyMessage)}
+                  onClick={() => void handleTargetWithdraw(modal.kind === "redeem")}
+                  className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
+                >
+                  {busyMessage
+                    ? busyMessage
+                    : wallet.wrongNetwork
+                      ? `Switch to ${targetChainLabel} & Sign`
+                      : modal.kind === "redeem"
+                        ? "Confirm Full Exit"
+                        : "Confirm & Withdraw"}
+                </button>
               )}
-            </dd>
-          </div>
-
-          <div className="flex items-start justify-between gap-2">
-            <dt className="text-secondary">3. {targetChainLabel} exit / claim gas</dt>
-            <dd className="text-right font-mono font-medium text-primary tabular-nums">
-              {vault.chain_id === 8453 ? "~$0.01 – $0.03 ETH" : "~$1.50 – $6.00 ETH"}
-            </dd>
-          </div>
-
-          <div className="flex items-start justify-between gap-2 border-t border-border-subtle pt-2">
-            <dt className="text-secondary">4. Vault V2 performance / mgmt fee</dt>
-            <dd className="text-right font-mono font-medium text-primary tabular-nums">
-              {perfFee !== null ? `${(perfFee * 100).toFixed(1)}%` : "—"} /{" "}
-              {mgmtFee !== null ? `${(mgmtFee * 100).toFixed(2)}% yr` : "—"}
-            </dd>
-          </div>
-
-          <div className="flex items-start justify-between gap-2">
-            <dt className="font-medium text-primary">Net APY (after vault fees)</dt>
-            <dd className="text-right font-mono font-semibold text-primary tabular-nums">{formatApy(netApy)}</dd>
-          </div>
-
-          {estAnnualNetTokens !== null && estAnnualNetTokens > 0 && (
-            <div className="flex items-start justify-between gap-2 rounded-md bg-surface-muted px-2.5 py-1.5">
-              <dt className="text-secondary">Est. net yield (1 yr / 1 mo)</dt>
-              <dd className="text-right font-mono font-medium text-primary tabular-nums">
-                +{estAnnualNetTokens.toFixed(2)} / +{(estAnnualNetTokens / 12).toFixed(2)} {destSymbol}
-              </dd>
             </div>
-          )}
-        </dl>
+          </div>,
+          document.body,
+        )
+      : null;
 
-        {isEthereumSmallDeposit && (
-          <p role="note" className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-950">
-            <strong>Gas-drag notice:</strong> Ethereum Mainnet withdrawal gas (~$1.50–$6.00) can offset several weeks of
-            yield on deposits under 500 {destSymbol}. Consider a Base (8453) Vault V2 for ~$0.01 exit gas.
-          </p>
-        )}
-      </section>
-
-      <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
-        <div role="tablist" aria-label="Vault action" className="flex border-b border-border">
+  return (
+    <aside aria-label="Vault actions" className="space-y-3 lg:sticky lg:top-20">
+      <div className="rounded-xl border border-border bg-surface p-5 space-y-4">
+        <div role="tablist" aria-label="Vault action" className="flex border-b border-border-subtle">
           {(["deposit", "withdraw"] as const).map((t) => (
             <button
               key={t}
@@ -431,49 +601,16 @@ export function CrossChainActionRail({
           ))}
         </div>
 
-        {/* Amount preview & route controls remain accessible; Connect Wallet CTA gates signing */}
         {tab === "deposit" ? (
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-secondary">Execution route</span>
-              <div role="group" aria-label="Deposit route" className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  disabled={!isUsdcAsset}
-                  aria-pressed={routeMode === "cross_chain_intent"}
-                  onClick={() => setRouteMode("cross_chain_intent")}
-                  className={`h-10 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                    routeMode === "cross_chain_intent"
-                      ? "border-accent bg-accent-light text-accent"
-                      : "border-border bg-surface text-secondary hover:bg-surface-muted"
-                  }`}
-                >
-                  Tezos X 1-Click
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={routeMode === "direct_target_chain"}
-                  onClick={() => setRouteMode("direct_target_chain")}
-                  className={`h-10 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 cursor-pointer ${
-                    routeMode === "direct_target_chain"
-                      ? "border-accent bg-accent-light text-accent"
-                      : "border-border bg-surface text-secondary hover:bg-surface-muted"
-                  }`}
-                >
-                  Direct on {targetChainLabel}
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-secondary">
                 <label htmlFor={`${tabsId}-amount`} className="font-medium text-primary">
-                  Deposit amount ({destSymbol})
+                  Amount ({destSymbol})
                 </label>
                 {activeDepositBalance !== undefined && (
                   <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <span>
-                      {routeMode === "cross_chain_intent" ? "Tezos X:" : "Balance:"}{" "}
                       {formatTokenAmount(
                         activeDepositBalance,
                         activeDepositDecimals,
@@ -485,7 +622,7 @@ export function CrossChainActionRail({
                       <button
                         type="button"
                         onClick={() => setAmountInput(formatUnits(activeDepositBalance, activeDepositDecimals))}
-                        className="rounded-md border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-surface-hover cursor-pointer"
+                        className="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-surface-hover cursor-pointer"
                       >
                         Max
                       </button>
@@ -499,199 +636,53 @@ export function CrossChainActionRail({
                 inputMode="decimal"
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
-                placeholder={`100.00`}
-                className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-primary tabular-nums outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                placeholder="0.00"
+                className="h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base font-medium text-primary tabular-nums outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/15"
               />
             </div>
 
-            {!wallet.authenticated || !account ? (
-              <div className="space-y-2 pt-1">
-                <p className="text-xs text-secondary">
-                  Enter any amount above to preview net yield and fee drag, then connect your non-custodial 0x wallet to
-                  execute.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => wallet.login()}
-                  className="h-11 w-full rounded-md bg-brand-black text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover cursor-pointer"
-                >
-                  Connect wallet
-                </button>
-              </div>
-            ) : (
-              <>
-                {directDepositCtxQuery.data?.isDepositGated && (
-                  <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
-                    This Vault V2 enforces an on-chain permission/KYC gate (`receiveSharesGate`). Public deposits are
-                    blocked to protect you from a revert.
-                  </p>
-                )}
-
-                {routeMode === "cross_chain_intent" && validAmount !== null && (
-                  <div className="rounded-md border border-border-subtle bg-surface-muted p-3 text-xs space-y-1.5">
-                    {quoteQuery.isLoading ? (
-                      <p className="text-secondary">Fetching Relay / LI.FI cross-chain solver quote…</p>
-                    ) : quoteQuery.isError ? (
-                      <div className="space-y-2 text-amber-950">
-                        <p className="font-medium">
-                          1-click solver liquidity from Tezos X (42793) to {targetChainLabel} is currently unavailable.
-                        </p>
-                        <p className="text-secondary">
-                          Bridge {destSymbol} to your wallet via the{" "}
-                          <a
-                            href="https://bridge.etherlink.com"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-semibold text-primary underline"
-                          >
-                            official Etherlink Bridge ↗
-                          </a>{" "}
-                          (LayerZero XTZ message fee only), then deposit directly on {targetChainLabel}:
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setRouteMode("direct_target_chain")}
-                          className="h-9 w-full rounded-md border border-border bg-surface text-xs font-medium text-primary hover:bg-surface-hover cursor-pointer"
-                        >
-                          Use Direct Deposit on {targetChainLabel}
-                        </button>
-                      </div>
-                    ) : quoteQuery.data ? (
-                      <>
-                        <div className="flex justify-between">
-                          <span className="text-secondary">Solver provider</span>
-                          <span className="font-semibold uppercase text-primary">{quoteQuery.data.provider}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-secondary">Total debit on Tezos X</span>
-                          <span className="font-mono font-medium text-primary tabular-nums">
-                            {formatTokenAmount(quoteQuery.data.originAmountIn, 6, "USDC", { compact: false })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-secondary">Net deposited into Vault V2</span>
-                          <span className="font-mono font-medium text-primary tabular-nums">
-                            {formatTokenAmount(quoteQuery.data.destinationDepositAmount, destDecimals, destSymbol, {
-                              compact: false,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-secondary">Cross-chain solver fee</span>
-                          <span className="font-mono font-medium text-primary tabular-nums">
-                            {quoteQuery.data.estimatedFeeUsd ? `$${quoteQuery.data.estimatedFeeUsd}` : ""}
-                            {solverSpreadRaw !== null
-                              ? ` (${formatTokenAmount(solverSpreadRaw, 6, "USDC", { compact: false })})`
-                              : ""}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-secondary">Shares recipient ({targetChainLabel})</span>
-                          <span className="font-mono text-primary">
-                            {account.slice(0, 6)}…{account.slice(-4)}
-                          </span>
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
-                )}
-
-                {!alreadyAcked && (
-                  <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950 space-y-2">
-                    <ul className="list-disc pl-4 space-y-1">
-                      {CROSS_CHAIN_UNREVIEWED_POINTS.map((pt) => (
-                        <li key={pt}>{pt}</li>
-                      ))}
-                    </ul>
-                    <label className="flex items-start gap-2 pt-1 font-medium cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={ackChecked}
-                        onChange={(e) => setAckChecked(e.target.checked)}
-                        className="mt-0.5 h-4 w-4"
-                      />
-                      <span>I understand the cross-chain fees and unreviewed external pool risks.</span>
-                    </label>
-                  </div>
-                )}
-
-                {routeMode === "cross_chain_intent" ? (
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || !quoteQuery.data || (!alreadyAcked && !ackChecked)}
-                    onClick={() => void handleCrossChainDeposit()}
-                    className="h-11 w-full rounded-md bg-brand-black text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {busyMessage
-                      ? busyMessage
-                      : wallet.wrongNetwork
-                        ? "Switch to Tezos X & Deposit Cross-Chain"
-                        : "Sign 1-Click Cross-Chain Deposit"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={
-                      Boolean(busyMessage) ||
-                      !validAmount ||
-                      Boolean(directDepositCtxQuery.data?.isDepositGated) ||
-                      (!alreadyAcked && !ackChecked)
-                    }
-                    onClick={() => void handleDirectTargetDeposit()}
-                    className="h-11 w-full rounded-md bg-brand-black text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {busyMessage
-                      ? busyMessage
-                      : wallet.wrongNetwork
-                        ? `Switch to ${targetChainLabel} & Deposit`
-                        : `Deposit on ${targetChainLabel}`}
-                  </button>
-                )}
-              </>
+            {directDepositCtxQuery.data?.isDepositGated && (
+              <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">
+                Public deposits are disabled by this vault&apos;s permission gate.
+              </p>
             )}
-          </div>
-        ) : !wallet.authenticated || !account ? (
-          <div className="space-y-3 pt-1">
-            <p className="text-sm text-secondary">
-              Connect your 0x wallet to check Vault V2 shares and withdraw directly on {targetChainLabel}.
-            </p>
+
             <button
               type="button"
-              onClick={() => wallet.login()}
-              className="h-11 w-full rounded-md bg-brand-black text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover cursor-pointer"
+              disabled={!validAmount && Boolean(account)}
+              onClick={() => {
+                if (!validAmount) {
+                  if (!account) wallet.login();
+                  return;
+                }
+                openModal("deposit");
+              }}
+              className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
             >
-              Connect wallet
+              {validAmount ? "Deposit" : account ? "Enter amount" : "Connect wallet"}
             </button>
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="rounded-md border border-border-subtle bg-surface-muted p-3 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-secondary">Your position ({targetChainLabel})</span>
+            {wCtx && (
+              <div className="flex items-center justify-between text-xs text-secondary">
+                <span>Position</span>
                 <span className="font-mono font-medium text-primary tabular-nums">
-                  {wCtx
-                    ? formatTokenAmount(wCtx.positionAssets, wCtx.assetDecimals, wCtx.assetSymbol, { compact: false })
-                    : "Loading…"}
+                  {formatTokenAmount(wCtx.positionAssets, wCtx.assetDecimals, wCtx.assetSymbol, { compact: false })}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-secondary">Withdrawable now</span>
-                <span className="font-mono text-primary tabular-nums">
-                  {wCtx ? formatTokenAmount(maxExitNow, wCtx.assetDecimals, wCtx.assetSymbol, { compact: false }) : "Loading…"}
-                </span>
-              </div>
-            </div>
+            )}
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between text-xs text-secondary">
                 <label htmlFor={`${tabsId}-withdraw`} className="font-medium text-primary">
-                  Partial withdraw amount ({destSymbol})
+                  Amount ({destSymbol})
                 </label>
                 {wCtx && maxExitNow > 0n && (
                   <button
                     type="button"
                     onClick={() => setAmountInput(formatUnits(maxExitNow, wCtx.assetDecimals))}
-                    className="rounded-md border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-surface-hover cursor-pointer"
+                    className="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-surface-hover cursor-pointer"
                   >
                     Max
                   </button>
@@ -703,60 +694,80 @@ export function CrossChainActionRail({
                 inputMode="decimal"
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
-                placeholder={`0.00`}
-                className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-primary tabular-nums outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+                placeholder="0.00"
+                className="h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base font-medium text-primary tabular-nums outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/15"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            {!account ? (
               <button
                 type="button"
-                disabled={Boolean(busyMessage) || !validAmount || !wCtx || wCtx.shareBalance === 0n}
-                onClick={() => void handleTargetWithdraw(false)}
-                className="h-11 rounded-md bg-brand-black text-xs font-medium text-white transition-colors duration-150 hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
+                onClick={() => wallet.login()}
+                className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover cursor-pointer"
               >
-                {wallet.wrongNetwork ? "Switch & Withdraw" : "Withdraw Amount"}
+                Connect wallet
               </button>
-              <button
-                type="button"
-                disabled={Boolean(busyMessage) || !wCtx || wCtx.shareBalance === 0n}
-                onClick={() => void handleTargetWithdraw(true)}
-                className="h-11 rounded-md border border-border bg-surface text-xs font-medium text-primary transition-colors duration-150 hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
-              >
-                Full Exit (Redeem All)
-              </button>
-            </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={!validAmount || !wCtx || wCtx.shareBalance === 0n}
+                  onClick={() => openModal("withdraw")}
+                  className="h-11 rounded-lg bg-brand-black text-xs font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
+                >
+                  Withdraw
+                </button>
+                <button
+                  type="button"
+                  disabled={!wCtx || wCtx.shareBalance === 0n}
+                  onClick={() => openModal("redeem")}
+                  className="h-11 rounded-lg border border-border bg-surface text-xs font-medium text-primary hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                >
+                  Withdraw All
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         <div aria-live="polite" className="space-y-2">
           {receiptInfo && (
-            <div className="rounded-md border border-border bg-surface-muted p-3 text-xs text-primary space-y-1">
+            <div className="rounded-md border border-border bg-surface-muted p-3 text-xs text-primary space-y-1.5">
               <p className="font-medium">{receiptInfo.summary}</p>
-              {explorerTxUrl(receiptInfo.chainId, receiptInfo.hash) && (
-                <a
-                  href={explorerTxUrl(receiptInfo.chainId, receiptInfo.hash)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-accent underline"
-                >
-                  View confirmed receipt on explorer
-                </a>
-              )}
+              <div className="flex flex-wrap gap-3">
+                {explorerTxUrl(receiptInfo.chainId, receiptInfo.hash) && (
+                  <a
+                    href={explorerTxUrl(receiptInfo.chainId, receiptInfo.hash)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-accent underline"
+                  >
+                    View receipt
+                  </a>
+                )}
+                {receiptInfo.showBridgeBack && (
+                  <a
+                    href="https://bridge.etherlink.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-primary underline"
+                  >
+                    Bridge to Tezos X ↗
+                  </a>
+                )}
+              </div>
             </div>
           )}
 
-          {errorMessage && (
-            <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+          {errorMessage && !modal && (
+            <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">
               {errorMessage}
             </p>
           )}
         </div>
-
-        <p className="text-xs text-muted">
-          Withdrawals and Merkl claims execute directly on {targetChainLabel}. Yield is variable and not guaranteed.
-        </p>
       </div>
+
+      {modalContent}
     </aside>
   );
 }

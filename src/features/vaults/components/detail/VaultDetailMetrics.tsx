@@ -51,7 +51,7 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
 
   const nativeApy = onchain?.nativeApy ?? vault.metrics.native_apy;
   const rewardsApr = vault.metrics.rewards_apr ?? null;
-  const hasRewards = vault.metrics.has_rewards === true || rewardsApr !== null;
+  const hasRewards = (rewardsApr ?? 0) > 0.0001;
   const netApy = onchain?.netApy ?? vault.metrics.net_apy ?? nativeApy;
   const onchainExposures = onchain?.markets
     .filter((m) => !m.isIdle && m.vaultAssets > 0n && m.collateral?.symbol)
@@ -77,12 +77,11 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
 
       {/* Column 2: Liquidity */}
       <div className="flex flex-col justify-between lg:px-6">
-        <span className="text-xs font-medium text-secondary sm:text-sm">Withdrawable now</span>
+        <span className="text-xs font-medium text-secondary sm:text-sm">Liquidity</span>
         <div className="mt-1.5">
           <span className="text-xl font-semibold tracking-tight text-primary tabular-nums sm:text-2xl">
             {liquidity}
           </span>
-          <p className="mt-0.5 text-xs text-secondary">Available immediately on-chain</p>
         </div>
       </div>
 
@@ -134,13 +133,6 @@ export function VaultDetailMetrics({ vault, onchain }: VaultDetailMetricsProps) 
             </button>
             )}
           </div>
-
-          {vault.metrics.has_rewards === true && (
-            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-secondary">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-              Rewards reported by Morpho API
-            </p>
-          )}
         </div>
 
         {hasRewards && showRewardsTooltip && (
