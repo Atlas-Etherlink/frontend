@@ -12,10 +12,11 @@ interface VaultsTableProps {
   sortKey: SortKey;
   sortDirection: SortDirection;
   onSort: (key: SortKey) => void;
-  /** Rows link to a detail page only for approved Tezos X vaults. */
   interactive?: boolean;
   emptyMessage?: string;
   caption?: string;
+  /** When embedded inside a unified rounded card, omit the outer border/radius. */
+  embedded?: boolean;
 }
 
 const COLUMN_COUNT = 7;
@@ -31,6 +32,7 @@ export function VaultsTable({
   interactive = true,
   emptyMessage = "No vaults match the search query.",
   caption,
+  embedded = false,
 }: VaultsTableProps) {
   const sortableTh = (key: SortKey, label: string, align: "left" | "right" = "left") => {
     const isSorted = sortKey === key;
@@ -51,7 +53,9 @@ export function VaultsTable({
           <span
             aria-hidden="true"
             className={`transition-opacity duration-150 ${
-              isSorted ? "opacity-100 font-bold text-primary" : "opacity-0 group-hover/th:opacity-100 group-focus-visible/th:opacity-100 text-secondary"
+              isSorted
+                ? "opacity-100 font-bold text-primary"
+                : "opacity-0 group-hover/th:opacity-100 group-focus-visible/th:opacity-100 text-secondary"
             }`}
           >
             {isSorted && sortDirection === "desc" ? "↓" : "↑"}
@@ -61,12 +65,19 @@ export function VaultsTable({
     );
   };
 
+  const wrapperClass = embedded
+    ? "overflow-x-auto"
+    : "overflow-x-auto rounded-xl border border-border bg-surface";
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-      <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+    <div className={wrapperClass}>
+      <table className="w-full min-w-[900px] border-collapse text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="border-b border-border bg-surface-muted/70 text-xs font-medium text-secondary">
+        <thead className="border-b border-border-subtle text-xs font-medium text-secondary">
           <tr>
+            <th scope="col" className="w-16 px-4 py-3 text-center font-medium">
+              Network
+            </th>
             {sortableTh("vault", "Vault")}
             {sortableTh("deposits", "Deposits")}
             {sortableTh("liquidity", "Liquidity")}
@@ -74,9 +85,6 @@ export function VaultsTable({
               Exposure
             </th>
             {sortableTh("curator", "Curator")}
-            <th scope="col" className="px-4 py-3 font-medium">
-              Risk
-            </th>
             {sortableTh("apy", "APY", "right")}
           </tr>
         </thead>
@@ -85,18 +93,16 @@ export function VaultsTable({
             <tr>
               <td colSpan={COLUMN_COUNT} className="px-4 py-12 text-center text-secondary">
                 <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2" />
-                <p>Loading vault opportunities…</p>
+                <p>Loading vaults…</p>
               </td>
             </tr>
           )}
           {isError && (
             <tr>
               <td colSpan={COLUMN_COUNT} className="px-4 py-12 text-center">
-                <p className="font-medium text-primary">
-                  Vault opportunities are unavailable
-                </p>
+                <p className="font-medium text-primary">Vaults are unavailable</p>
                 <p className="mt-1 text-secondary text-xs">
-                  Please retry when the read-only data service is available.
+                  Please retry when the data service is available.
                 </p>
                 <button
                   type="button"

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { resolveTokenLogoSrc } from "@/lib/utils/tokens";
+import { resolveMorphoCdnLogoSrc, resolveTokenLogoSrc } from "@/lib/utils/tokens";
 
 interface TokenIconProps {
   symbol: string;
@@ -16,10 +16,11 @@ export function TokenIcon({
   className = "h-6 w-6",
   alt,
 }: TokenIconProps) {
-  const [error, setError] = useState(false);
-  const logoSrc = resolveTokenLogoSrc(symbol, vaultName);
+  const [stage, setStage] = useState<"local" | "cdn" | "fallback">("local");
+  const localSrc = resolveTokenLogoSrc(symbol, vaultName);
+  const cdnSrc = resolveMorphoCdnLogoSrc(symbol);
 
-  if (error) {
+  if (stage === "fallback") {
     return (
       <span
         className={`flex shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700 border border-blue-200 text-[10px] ${className}`}
@@ -32,9 +33,9 @@ export function TokenIcon({
 
   return (
     <img
-      src={logoSrc}
+      src={stage === "local" ? localSrc : cdnSrc}
       alt={alt ?? symbol}
-      onError={() => setError(true)}
+      onError={() => setStage((prev) => (prev === "local" ? "cdn" : "fallback"))}
       className={`shrink-0 object-contain rounded-full ${className}`}
     />
   );

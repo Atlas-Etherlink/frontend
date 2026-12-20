@@ -2,20 +2,27 @@ import { z } from "zod";
 
 const nullableNumber = z.number().nullable();
 
-export const assetSchema = z.object({
-  symbol: z.string(),
-  address: z.string().optional(),
-  decimals: z.number().int().nonnegative().optional(),
-}).nullable();
+const nullToUndef = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (v === null ? undefined : v), schema);
+
+export const assetSchema = z
+  .object({
+    symbol: z.string(),
+    address: nullToUndef(z.string().optional()),
+    decimals: nullToUndef(z.number().int().nonnegative().optional()),
+  })
+  .nullable();
 
 export const rewardSchema = z.object({
-  supplyApr: z.number().optional(),
-  asset: z
-    .object({
-      symbol: z.string().optional(),
-      address: z.string().optional(),
-    })
-    .optional(),
+  supplyApr: nullToUndef(z.number().optional()),
+  asset: nullToUndef(
+    z
+      .object({
+        symbol: nullToUndef(z.string().optional()),
+        address: nullToUndef(z.string().optional()),
+      })
+      .optional(),
+  ),
 });
 
 export const metricsSchema = z.object({
@@ -25,10 +32,14 @@ export const metricsSchema = z.object({
   has_rewards: z.boolean().optional(),
   tvl_usd: nullableNumber.optional(),
   liquidity_usd: nullableNumber.optional(),
+  total_assets_tokens: nullableNumber.optional(),
+  liquidity_tokens: nullableNumber.optional(),
   idle_assets_usd: nullableNumber.optional(),
   performance_fee: nullableNumber.optional(),
   management_fee: nullableNumber.optional(),
   has_midnight_adapter: z.boolean().optional(),
+  quality_score: nullableNumber.optional(),
+  quality_rank: nullableNumber.optional(),
   rewards: z.array(rewardSchema).optional(),
 });
 
@@ -72,27 +83,31 @@ export const vaultSchema = z.object({
   chain_id: z.number().int().positive(),
   vault_address: z.string(),
   version: vaultVersionSchema,
-  protocol: z.enum(["morpho", "morpho_midnight"]).optional(),
-  position_kind: z.enum(["erc4626_vault", "fixed_term_market"]).optional(),
+  protocol: z.enum(["morpho", "morpho_midnight"]).nullable().optional(),
+  position_kind: z.enum(["erc4626_vault", "fixed_term_market"]).nullable().optional(),
   market_id: z.string().nullable().optional(),
   midnight_contract: z.string().nullable().optional(),
   maturity: z.number().int().positive().nullable().optional(),
   collaterals: z.array(midnightCollateralItemSchema).nullable().optional(),
   orderbook: z.record(z.string(), z.unknown()).nullable().optional(),
-  execution_modes: z.array(executionModeSchema).optional(),
-  requires_unreviewed_ack: z.boolean().optional(),
+  execution_modes: z.array(executionModeSchema).nullable().optional(),
+  requires_unreviewed_ack: z.boolean().nullable().optional(),
   policy_version: z.string().nullable().optional(),
-  review_status: z.string().optional(),
+  review_status: z.string().nullable().optional(),
   name: z.string().nullable().optional(),
   symbol: z.string().nullable().optional(),
   asset: assetSchema.optional(),
   metrics: metricsSchema,
   curator: curatorSchema.optional(),
   chain_network: z.string().nullable().optional(),
-  exposure: z.array(z.string()).optional(),
+  exposure: nullToUndef(z.array(z.string()).optional()),
   // The approved registry returns an array; the Morpho API catalog returns `{ items: [...] }`.
   allocations: z
-    .union([z.array(z.unknown()), z.object({ items: z.array(z.unknown()) }).transform((value) => value.items)])
+    .union([
+      z.array(z.unknown()),
+      z.object({ items: z.array(z.unknown()) }).transform((value) => value.items),
+      z.null().transform(() => []),
+    ])
     .optional(),
   fetched_at: z.string().nullable().optional(),
   eligible_for_review: z.boolean(),

@@ -1,4 +1,4 @@
-import { erc20Abi, erc4626Abi, getAddress, isAddressEqual, maxUint256, type Address, type PublicClient } from "viem";
+import { erc20Abi, erc4626Abi, getAddress, isAddressEqual, maxUint256, parseAbi, zeroAddress, type Address, type PublicClient } from "viem";
 import { z } from "zod";
 import { getPublicClientForChain } from "@/lib/chain-config/public-client";
 import { AssetMismatchError } from "@/lib/vault-actions/errors";
@@ -17,14 +17,28 @@ import {
 const MORPHO_API_BASE = "https://api.morpho.org";
 const WAD_FLOAT = 1e18;
 
+const vaultV2GateAbi = parseAbi([
+  "function receiveSharesGate() view returns (address)",
+  "function receiveAssetsGate() view returns (address)",
+]);
+
 const v2ConfigResponseSchema = z.object({
   data: z.object({
     chain_id: z.number().int().positive(),
-    vault_address: z.string(),
-    version: z.string(),
+    address: z.string().optional(),
+    vault_address: z.string().optional(),
+    version: z.string().optional(),
     name: z.string().nullable().optional(),
     symbol: z.string().nullable().optional(),
-    asset_address: z.string(),
+    asset: z
+      .object({
+        address: z.string(),
+        decimals: z.number().optional(),
+        name: z.string().optional(),
+        symbol: z.string().optional(),
+      })
+      .optional(),
+    asset_address: z.string().optional(),
     factory_address: z.string().nullable().optional(),
     creation_block_number: z.string().nullable().optional(),
     creation_timestamp: z.number().nullable().optional(),
@@ -135,10 +149,15 @@ export async function fetchMorphoV2Detail(chainId: number, vaultAddress: string)
   const state = v2StateResponseSchema.parse(await stateRes.json()).data;
   const withdrawOpts = optRes && optRes.ok ? v2WithdrawalOptionsSchema.safeParse(await optRes.json()) : null;
 
+  const rawAssetAddress = cfg.asset?.address ?? cfg.asset_address;
+  if (!rawAssetAddress) {
+    throw new Error(`Morpho V2 config missing asset address for ${selector}`);
+  }
+
   return {
     chainId,
     vaultAddress: checksumAddr,
-    assetAddress: getAddress(cfg.asset_address),
+    assetAddress: getAddress(rawAssetAddress),
     factoryAddress: optAddr(cfg.factory_address),
     owner: optAddr(cfg.owner),
     curator: optAddr(cfg.curator),
@@ -173,7 +192,7 @@ export async function fetchMorphoV2Detail(chainId: number, vaultAddress: string)
 export async function readMorphoV2DepositContext(
   client: PublicClient,
   params: { vault: Address; account: Address; registryAsset?: string | null },
-): Promise<DepositContext> {
+): Promise<DepositContext & { isDepositGated: boolean }> {
   const vault = getAddress(params.vault);
   const account = getAddress(params.account);
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
@@ -183,14 +202,19 @@ export async function readMorphoV2DepositContext(
     throw new AssetMismatchError(params.registryAsset, asset);
   }
 
-  const [assetDecimals, assetSymbol, shareDecimals, assetBalance, allowance, shareBalance] = await Promise.all([
-    client.readContract({ address: asset, abi: erc20Abi, functionName: "decimals", blockNumber }),
-    client.readContract({ address: asset, abi: erc20Abi, functionName: "symbol", blockNumber }),
-    client.readContract({ address: vault, abi: erc20Abi, functionName: "decimals", blockNumber }),
-    client.readContract({ address: asset, abi: erc20Abi, functionName: "balanceOf", args: [account], blockNumber }),
-    client.readContract({ address: asset, abi: erc20Abi, functionName: "allowance", args: [account, vault], blockNumber }),
-    client.readContract({ address: vault, abi: erc4626Abi, functionName: "balanceOf", args: [account], blockNumber }),
-  ]);
+  const [assetDecimals, assetSymbol, shareDecimals, assetBalance, allowance, shareBalance, receiveSharesGate, receiveAssetsGate] =
+    await Promise.all([
+      client.readContract({ address: asset, abi: erc20Abi, functionName: "decimals", blockNumber }),
+      client.readContract({ address: asset, abi: erc20Abi, functionName: "symbol", blockNumber }),
+      client.readContract({ address: vault, abi: erc20Abi, functionName: "decimals", blockNumber }),
+      client.readContract({ address: asset, abi: erc20Abi, functionName: "balanceOf", args: [account], blockNumber }),
+      client.readContract({ address: asset, abi: erc20Abi, functionName: "allowance", args: [account, vault], blockNumber }),
+      client.readContract({ address: vault, abi: erc4626Abi, functionName: "balanceOf", args: [account], blockNumber }),
+      client.readContract({ address: vault, abi: vaultV2GateAbi, functionName: "receiveSharesGate", blockNumber }).catch(() => zeroAddress),
+      client.readContract({ address: vault, abi: vaultV2GateAbi, functionName: "receiveAssetsGate", blockNumber }).catch(() => zeroAddress),
+    ]);
+
+  const isDepositGated = !isAddressEqual(receiveSharesGate, zeroAddress) || !isAddressEqual(receiveAssetsGate, zeroAddress);
 
   const positionAssets =
     shareBalance === 0n
@@ -211,10 +235,11 @@ export async function readMorphoV2DepositContext(
     assetBalance,
     allowance,
     // V2 `maxDeposit` returns 0 by design; actual enter-gate / cap limits are verified by `simulateContract`.
-    maxDeposit: maxUint256,
+    maxDeposit: isDepositGated ? 0n : maxUint256,
     shareBalance,
     positionAssets,
     blockNumber,
+    isDepositGated,
   };
 }
 

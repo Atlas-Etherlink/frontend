@@ -31,7 +31,7 @@ function NetworkIcon({
   if (chainId === 8453 || network?.toLowerCase().includes("base")) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-muted px-2.5 py-1 text-xs font-medium text-primary">
-        <span className="h-2.5 w-2.5 rounded-full bg-[#0052FF]" />
+        <img src="/tokens/base.svg" alt="Base" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
         <span>Base</span>
       </span>
     );
@@ -53,12 +53,6 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
   const assetSymbol = vault.asset?.symbol ?? "Asset";
   const vaultName = vault.name ?? vault.symbol ?? shortAddress(vault.vault_address);
   const curator = getCurator(vault);
-
-  // Factual summary only; no marketing claims about strategy or collateral quality.
-  const description =
-    vault.version === "v1.1" && vault.chain_id === 42793
-      ? `Morpho Vault V1.1 (MetaMorpho) on Tezos X (Etherlink EVM). Underlying asset: ${assetSymbol}.`
-      : `Morpho Vault ${vault.version.toUpperCase()}. Underlying asset: ${assetSymbol}.`;
 
   return (
     <div className="space-y-4">
@@ -101,13 +95,8 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
               <h1 className="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
                 {vaultName}
               </h1>
-              <RiskTierBadge tier={vault.risk_tier} />
               <PoolVersionBadge version={vault.version} />
-              {vault.version === "v2" && vault.metrics.has_midnight_adapter && (
-                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                  Midnight Adapter
-                </span>
-              )}
+              {vault.risk_tier && <RiskTierBadge tier={vault.risk_tier} />}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -139,10 +128,6 @@ export function VaultDetailHeader({ vault, onchain }: { vault: VaultOpportunity;
                 <span>{assetSymbol}</span>
               </div>
             </div>
-
-            <p className="text-sm leading-relaxed text-secondary">
-              {description}
-            </p>
           </div>
         </div>
 

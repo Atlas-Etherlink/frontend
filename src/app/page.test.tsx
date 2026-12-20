@@ -33,12 +33,12 @@ const { approvedEnvelope, opportunitiesEnvelope } = vi.hoisted(() => ({
         name: "MEV Capital USDC",
         asset: { symbol: "USDC", address: "0x796ea11fa2dd751ed01b53c372ffdb4aaa8f00f9", decimals: 6 },
         curator: { name: "MEV Capital" },
-        metrics: { native_apy: null, net_apy: null, tvl_usd: null, liquidity_usd: null },
+        metrics: { native_apy: 0.0028, net_apy: 0.0024, tvl_usd: null, liquidity_usd: null, total_assets_tokens: 3_016_314, liquidity_tokens: 300_777 },
         eligible_for_review: false,
         risk_tier: "elevated",
         risk_warnings: ["timelock_zero"],
-        feature_flags: ["display"],
-        depositable_from_tezos_x: false,
+        feature_flags: ["display", "deposit", "withdraw"],
+        depositable_from_tezos_x: true,
       },
     ],
     policy_notice: "Approval is not a deposit recommendation.",
@@ -53,7 +53,7 @@ const { approvedEnvelope, opportunitiesEnvelope } = vi.hoisted(() => ({
         name: "USDC Prime Vault",
         symbol: "mpUSDC",
         asset: { symbol: "USDC", address: "0xbb", decimals: 6 },
-        metrics: { native_apy: 0.051, tvl_usd: 2_000_000, liquidity_usd: 300_000 },
+        metrics: { native_apy: 0.051, net_apy: 0.051, tvl_usd: 2_000_000, liquidity_usd: 300_000 },
         fetched_at: "2026-08-13T00:00:00Z",
         eligible_for_review: true,
         depositable_from_tezos_x: false,
@@ -73,30 +73,22 @@ function renderHome() {
   render(
     <QueryClientProvider client={queryClient}>
       <Home />
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 describe("Home Page", () => {
-  it("lists approved Tezos X vaults with risk tier and unavailable metrics", async () => {
+  it("renders a single unified Morpho-style table sorted from highest APY to lowest", async () => {
     renderHome();
-    const approved = screen.getByRole("region", { name: "Vaults" });
-    expect(await within(approved).findByText("MEV Capital USDC")).toBeInTheDocument();
-    expect(within(approved).getByText("Elevated risk")).toBeInTheDocument();
-    // Null metrics are never rendered as $0.00.
-    expect(within(approved).queryByText("$0.00")).not.toBeInTheDocument();
-    expect(within(approved).getAllByText("Unavailable").length).toBeGreaterThanOrEqual(3);
-    // No cross-chain row leaks into the approved list.
-    expect(within(approved).queryByText("USDC Prime Vault")).not.toBeInTheDocument();
-  });
+    const region = screen.getByRole("region", { name: "Vaults" });
+    expect(await within(region).findByText("MEV Capital USDC")).toBeInTheDocument();
+    expect(await within(region).findByText("USDC Prime Vault")).toBeInTheDocument();
+    expect(within(region).queryByText("$0.00")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Other chains (read-only)" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Total Deposits/)).toBeInTheDocument();
 
-  it("shows cross-chain rows separately as read-only and not depositable", async () => {
-    renderHome();
-    const crossChain = screen.getByRole("region", { name: "Other chains (read-only)" });
-    expect(await within(crossChain).findByText("USDC Prime Vault")).toBeInTheDocument();
-    expect(within(crossChain).getByText("5.1%")).toBeInTheDocument();
-    expect(within(crossChain).getByText(/Not depositable from Tezos X/)).toBeInTheDocument();
-    expect(within(crossChain).getByText("Not reviewed")).toBeInTheDocument();
-    expect(within(crossChain).queryByRole("button", { name: /^deposit\b/i })).not.toBeInTheDocument();
+    const rows = within(region).getAllByRole("row").slice(1); // skip header row
+    expect(rows[0]).toHaveTextContent("USDC Prime Vault");
+    expect(rows[1]).toHaveTextContent("MEV Capital USDC");
   });
 });

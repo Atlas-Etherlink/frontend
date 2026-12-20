@@ -139,7 +139,8 @@ describe("Vault Detail Page", () => {
   it("renders the approved vault with factual header and no invented data", async () => {
     renderPage();
     expect(await screen.findByRole("heading", { level: 1, name: "MEV Capital USDC" })).toBeInTheDocument();
-    expect(screen.getByText(/Morpho Vault V1.1 \(MetaMorpho\) on Tezos X/)).toBeInTheDocument();
+    expect(screen.getByText("V1.1")).toBeInTheDocument();
+    expect(screen.getByText("Etherlink")).toBeInTheDocument();
     expect(screen.queryByText(/blue-chip/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Rewards Active/i)).not.toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
