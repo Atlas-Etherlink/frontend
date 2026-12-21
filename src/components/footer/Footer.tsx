@@ -38,6 +38,9 @@ export function Footer() {
             </nav>
             <nav aria-label="Resources" className="flex flex-col gap-3">
               <p className="text-sm font-semibold text-primary">Resources</p>
+              <Link href="/docs" className="text-sm text-secondary transition-colors hover:text-primary">
+                Documentation
+              </Link>
               <Link href="/faq" className="text-sm text-secondary transition-colors hover:text-primary">
                 FAQ
               </Link>

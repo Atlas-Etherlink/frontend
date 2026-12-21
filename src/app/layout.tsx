@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { BetaNoticeModal } from "@/components/beta/BetaNoticeModal";
 import { Navbar } from "@/components/navbar/Navbar";
 import { Footer } from "@/components/footer/Footer";
 import { StoreProvider } from "@/components/providers/StoreProvider";
@@ -36,6 +37,7 @@ export default function RootLayout({
               {children}
             </main>
             <Footer />
+            <BetaNoticeModal />
           </Web3Provider>
         </StoreProvider>
       </body>
