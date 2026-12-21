@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import { useTezosAccount } from "@/store/tezos-account";
 
 interface LinkedWalletsPopoverProps {
   isOpen: boolean;
@@ -9,6 +10,11 @@ interface LinkedWalletsPopoverProps {
   address: string;
   walletName?: string;
   onLogout?: (() => void) | undefined;
+  onOpenTezosModal?: (() => void) | undefined;
+}
+
+function shortTz(addr: string): string {
+  return addr.length > 12 ? `${addr.slice(0, 7)}...${addr.slice(-4)}` : addr;
 }
 
 export function LinkedWalletsPopover({
@@ -17,10 +23,15 @@ export function LinkedWalletsPopover({
   address,
   walletName = "MetaMask",
   onLogout,
+  onOpenTezosModal,
 }: LinkedWalletsPopoverProps) {
   const [copied, setCopied] = useState(false);
+  const tezosAccount = useTezosAccount();
 
   if (!isOpen) return null;
+
+  const hasTezos = Boolean(tezosAccount.tezosAddress && tezosAccount.evmAlias);
+  const linkedCount = hasTezos ? 2 : 1;
 
   const shortenedAddress = address
     ? `${address.slice(0, 6)}...${address.slice(-4)}`
@@ -41,7 +52,7 @@ export function LinkedWalletsPopover({
       <div className="absolute right-0 top-full z-50 mt-1.5 w-72 rounded-lg border border-border bg-surface p-3.5 text-primary shadow-popover">
         <div className="flex items-center justify-between pb-3">
           <div className="text-xs font-medium text-secondary">
-            Linked wallets · 1
+            Linked wallets · {linkedCount}
           </div>
 
           <button
@@ -122,6 +133,46 @@ export function LinkedWalletsPopover({
             </div>
           </div>
         </div>
+
+        {hasTezos && tezosAccount.tezosAddress && tezosAccount.evmAlias && (
+          <div className="mt-2.5">
+            <div className="mb-1.5 px-0.5 text-[11px] font-medium text-secondary">
+              Tezos X (NAC)
+            </div>
+            <div className="flex items-center gap-3 rounded-md border border-border-subtle bg-surface-muted/60 p-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface border border-border-subtle">
+                <Image
+                  src="/tokens/xtz.svg"
+                  alt="Tezos Emblem"
+                  width={16}
+                  height={16}
+                  className="rounded-full"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold leading-tight text-primary font-mono">
+                  {shortTz(tezosAccount.tezosAddress)}
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[11px] text-secondary">
+                  Alias: {tezosAccount.evmAlias.slice(0, 6)}...{tezosAccount.evmAlias.slice(-4)}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {onOpenTezosModal && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenTezosModal();
+            }}
+            className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-surface-muted cursor-pointer"
+          >
+            {hasTezos ? "Manage Tezos (tz1)" : "Link Tezos (tz1) Account"}
+          </button>
+        )}
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { LinkedWalletsPopover } from "./LinkedWalletsPopover";
 import { MyAccountModal } from "@/components/modals/MyAccountModal";
 import { RewardsPopover } from "@/components/modals/RewardsPopover";
+import { TezosWalletModal } from "@/components/modals/TezosWalletModal";
 
 interface UserNavPillProps {
   address?: string;
@@ -15,6 +16,7 @@ export function UserNavPill({ address = "0x75B1...804d", onLogout }: UserNavPill
   const [isLinkedWalletsOpen, setIsLinkedWalletsOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isRewardsOpen, setIsRewardsOpen] = useState(false);
+  const [isTezosModalOpen, setIsTezosModalOpen] = useState(false);
   const [showNotificationToast, setShowNotificationToast] = useState(false);
 
   const shortenedAddress = address
@@ -161,6 +163,7 @@ export function UserNavPill({ address = "0x75B1...804d", onLogout }: UserNavPill
           onClose={() => setIsLinkedWalletsOpen(false)}
           address={address}
           onLogout={onLogout}
+          onOpenTezosModal={() => setIsTezosModalOpen(true)}
         />
 
         <RewardsPopover
@@ -174,6 +177,11 @@ export function UserNavPill({ address = "0x75B1...804d", onLogout }: UserNavPill
         onClose={() => setIsAccountOpen(false)}
         address={address}
         onLogout={onLogout}
+      />
+
+      <TezosWalletModal
+        isOpen={isTezosModalOpen}
+        onClose={() => setIsTezosModalOpen(false)}
       />
     </div>
   );
