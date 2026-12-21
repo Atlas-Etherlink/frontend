@@ -38,15 +38,28 @@ const vaultsState = vi.hoisted(() => ({
   },
 }));
 
+const crossChainState = vi.hoisted(() => ({
+  envelope: {
+    schema: "atlas.opportunities.v1",
+    policy_notice: "",
+    items: [] as unknown[],
+  },
+}));
+
 const withdrawCtxMock = vi.hoisted(() => vi.fn());
+const v2WithdrawCtxMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/vaults/hooks/useTxWallet", () => ({
   useTxWallet: () => walletState,
 }));
 
+vi.mock("@/features/vaults/hooks/useTezosWalletTokens", () => ({
+  useTezosWalletTokens: () => ({ data: undefined }),
+}));
+
 vi.mock("@/features/vaults/api/get-vaults", () => ({
   getVaultOpportunities: vi.fn(async () => vaultsState.envelope),
-  getCrossChainOpportunities: vi.fn(),
+  getCrossChainOpportunities: vi.fn(async () => crossChainState.envelope),
 }));
 
 vi.mock("@/lib/vault-actions", async (importOriginal) => {
@@ -54,6 +67,17 @@ vi.mock("@/lib/vault-actions", async (importOriginal) => {
   return {
     ...actual,
     readWithdrawContext: withdrawCtxMock,
+  };
+});
+
+vi.mock("@/lib/protocol-adapters", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/protocol-adapters")>();
+  return {
+    ...actual,
+    morphoV2Adapter: {
+      ...actual.morphoV2Adapter,
+      readWithdrawContext: v2WithdrawCtxMock,
+    },
   };
 });
 
@@ -75,7 +99,9 @@ describe("Portfolio Page", () => {
     walletState.authenticated = false;
     walletState.account = undefined;
     walletState.login = vi.fn();
+    crossChainState.envelope.items = [];
     withdrawCtxMock.mockReset();
+    v2WithdrawCtxMock.mockReset();
   });
 
   afterEach(cleanup);
@@ -89,7 +115,7 @@ describe("Portfolio Page", () => {
     expect(walletState.login).toHaveBeenCalled();
   });
 
-  it("renders non-zero on-chain positions and marks USD totals unavailable", async () => {
+  it("renders non-zero on-chain positions and marks unpriced USD totals unavailable", async () => {
     walletState.authenticated = true;
     walletState.account = "0x00000000000000000000000000000000000000Aa";
     withdrawCtxMock.mockResolvedValue({
@@ -115,6 +141,52 @@ describe("Portfolio Page", () => {
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
   });
 
+  it("filters multi-chain V1.1 and V2 positions by network", async () => {
+    walletState.authenticated = true;
+    walletState.account = "0x00000000000000000000000000000000000000Aa";
+    crossChainState.envelope.items = [
+      {
+        chain_id: 8453,
+        vault_address: "0xcc4e96a59599a121014cb3351eaac44020aced29",
+        version: "v2",
+        name: "Re7 Venice ecosystem USDC",
+        asset: { symbol: "USDC", address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", decimals: 6 },
+        metrics: { net_apy: 0.1, tvl_usd: 1_000_000, total_assets_tokens: 1_000_000 },
+        eligible_for_review: true,
+        depositable_from_tezos_x: false,
+      },
+    ];
+    withdrawCtxMock.mockResolvedValue({
+      asset: "0x796Ea11Fa2dD751eD01b53C372fFDB4AAa8f00F9",
+      assetDecimals: 6,
+      assetSymbol: "USDC",
+      shareDecimals: 18,
+      shareBalance: 0n,
+      positionAssets: 0n,
+      maxWithdraw: 0n,
+      maxRedeem: 0n,
+      blockNumber: 1n,
+    });
+    v2WithdrawCtxMock.mockResolvedValue({
+      asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      assetDecimals: 6,
+      assetSymbol: "USDC",
+      shareDecimals: 18,
+      shareBalance: 100n,
+      positionAssets: 1_000_000_000n, // 1,000 USDC
+      maxWithdraw: 1_000_000_000n,
+      maxRedeem: 100n,
+      blockNumber: 1n,
+    });
+
+    renderPortfolio();
+    expect(await screen.findByRole("link", { name: "Re7 Venice ecosystem USDC" })).toBeInTheDocument();
+    expect(screen.getByText("$1,000.00")).toBeInTheDocument();
+    expect(screen.getByText("+$100.00")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tezos X" }));
+    expect(screen.getByText("No positions on this network.")).toBeInTheDocument();
+  });
+
   it("shows the empty state when the connected wallet has zero shares", async () => {
     walletState.authenticated = true;
     walletState.account = "0x00000000000000000000000000000000000000Aa";
@@ -132,7 +204,7 @@ describe("Portfolio Page", () => {
 
     renderPortfolio();
     expect(
-      await screen.findByRole("heading", { level: 2, name: "No active positions in approved Tezos X vaults." }),
+      await screen.findByRole("heading", { level: 2, name: "No active positions across Tezos X, Base, or Ethereum." }),
     ).toBeInTheDocument();
   });
 });
