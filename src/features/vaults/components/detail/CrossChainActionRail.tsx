@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { erc20Abi, formatUnits, getAddress, type Address } from "viem";
+import { erc20Abi, formatUnits, getAddress, type Address, type Hash } from "viem";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
 import {
   chainDisplayName,
@@ -16,10 +16,13 @@ import { getMainnetClient, getPublicClientForChain } from "@/lib/chain-config/pu
 import {
   CROSS_CHAIN_UNREVIEWED_POINTS,
   executeCrossChainIntentDeposit,
+  executeLayerZeroUsdcBridge,
   executeTezosXSwap,
   fetchCrossChainIntentQuote,
   fetchTezosXSwapQuote,
   hasAcknowledgedCrossChain,
+  layerZeroScanTxUrl,
+  quoteLayerZeroUsdcBridge,
   recordCrossChainAcknowledgement,
 } from "@/lib/cross-chain";
 import { morphoV2Adapter, type MorphoV2VaultDetail } from "@/lib/protocol-adapters";
@@ -76,6 +79,7 @@ export function CrossChainActionRail({
   const [bridgeStep, setBridgeStep] = useState<StepTracker>({ status: "pending" });
   const [depositStep, setDepositStep] = useState<StepTracker>({ status: "pending" });
   const [swappedUsdcAmount, setSwappedUsdcAmount] = useState<bigint | null>(null);
+  const [lzBridgeTxHash, setLzBridgeTxHash] = useState<Hash | null>(null);
   const [withdrawStep, setWithdrawStep] = useState<StepTracker>({ status: "pending" });
 
   const tabsId = useId();
@@ -183,12 +187,44 @@ export function CrossChainActionRail({
     queryKey: ["atlas", "target-asset-balance", vault.chain_id, destAssetAddr, account?.toLowerCase()],
     enabled: Boolean(account && destAssetAddr && tab === "deposit" && (modal?.kind === "deposit" || !isUsdcAsset)),
     staleTime: 10_000,
+    refetchInterval: (query) => {
+      if (!lzBridgeTxHash || !effectiveUsdcAmount || effectiveUsdcAmount <= 0n) return false;
+      const bal = query.state.data;
+      return bal !== undefined && bal >= effectiveUsdcAmount ? false : 5_000;
+    },
     queryFn: () =>
       getPublicClientForChain(vault.chain_id).readContract({
         address: destAssetAddr!,
         abi: erc20Abi,
         functionName: "balanceOf",
         args: [account!],
+      }),
+  });
+
+  // Direct in-app LayerZero V1 bridge quote (fallback when solver relayer lacks 42793 liquidity)
+  const lzBridgeQuoteQuery = useQuery({
+    queryKey: [
+      "atlas",
+      "layerzero-bridge-quote",
+      vault.chain_id,
+      effectiveUsdcAmount?.toString() ?? "0",
+    ],
+    enabled: Boolean(
+      tab === "deposit" &&
+        isUsdcAsset &&
+        modal?.kind === "deposit" &&
+        !solverQuoteQuery.data &&
+        account &&
+        effectiveUsdcAmount &&
+        effectiveUsdcAmount > 0n,
+    ),
+    staleTime: 30_000,
+    retry: 0,
+    queryFn: () =>
+      quoteLayerZeroUsdcBridge({
+        publicClient: getMainnetClient(),
+        destinationChainId: vault.chain_id,
+        amount: effectiveUsdcAmount!,
       }),
   });
 
@@ -235,6 +271,7 @@ export function CrossChainActionRail({
     setDepositStep({ status: "pending" });
     setWithdrawStep({ status: "pending" });
     setSwappedUsdcAmount(null);
+    setLzBridgeTxHash(null);
     setErrorMessage(null);
   };
 
@@ -360,6 +397,54 @@ export function CrossChainActionRail({
         summary: `Cross-chain deposit submitted via ${res.provider.toUpperCase()}.`,
       });
       await queryClient.invalidateQueries({ queryKey: ["atlas"] });
+    } catch (err) {
+      const msg = classifyTxError(err).message;
+      setBridgeStep({ status: "error", errorMessage: msg });
+      setErrorMessage(msg);
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const runInAppLayerZeroBridge = async () => {
+    if (!account || !lzBridgeQuoteQuery.data) return;
+    if (!requireAckOrRecord()) return;
+    setErrorMessage(null);
+    setBusyMessage("Bridging USDC via LayerZero…");
+    setBridgeStep({ status: "loading", detail: "Preparing LayerZero bridge transaction…" });
+
+    try {
+      if (wallet.wrongNetwork) {
+        setBridgeStep({ status: "loading", detail: "Switching wallet to Tezos X…" });
+        await wallet.switchNetwork(ETHERLINK_CHAIN_ID);
+      }
+      const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
+      const res = await executeLayerZeroUsdcBridge({
+        publicClient: getMainnetClient(),
+        walletClient,
+        account,
+        quote: lzBridgeQuoteQuery.data,
+        onProgress: (p) => {
+          const detail =
+            p.phase === "simulating"
+              ? "Simulating LayerZero bridge…"
+              : p.phase === "signing"
+                ? "Confirm bridge in wallet…"
+                : "Waiting for Tezos X receipt…";
+          setBridgeStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
+        },
+      });
+      setLzBridgeTxHash(res.hash);
+      setBridgeStep({
+        status: "loading",
+        detail: `Sent on Tezos X — waiting for USDC arrival on ${targetChainLabel}…`,
+        txHash: res.hash,
+        chainId: ETHERLINK_CHAIN_ID,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["atlas", "tezosx-wallet-tokens"] }),
+        targetBalanceQuery.refetch(),
+      ]);
     } catch (err) {
       const msg = classifyTxError(err).message;
       setBridgeStep({ status: "error", errorMessage: msg });
@@ -543,7 +628,7 @@ export function CrossChainActionRail({
         bridgeStep.detail ??
         (solverAvailable
           ? `1-click via ${solverQuoteQuery.data!.provider.toUpperCase()}`
-          : "Via Etherlink Bridge (LayerZero)"),
+          : "In-app LayerZero bridge (0% bridge fee)"),
       txHash: bridgeStep.txHash,
       chainId: bridgeStep.chainId,
       errorMessage: bridgeStep.errorMessage,
@@ -663,11 +748,13 @@ export function CrossChainActionRail({
                     <dd className="whitespace-nowrap font-mono font-medium text-primary tabular-nums">
                       {!account
                         ? "Quoted on connect"
-                        : solverQuoteQuery.isLoading
+                        : solverQuoteQuery.isLoading || lzBridgeQuoteQuery.isLoading
                           ? "Quoting…"
                           : solverQuoteQuery.data?.estimatedFeeUsd
                             ? `$${solverQuoteQuery.data.estimatedFeeUsd}`
-                            : "LayerZero gas"}
+                            : lzBridgeQuoteQuery.data
+                              ? `${Number(formatUnits(lzBridgeQuoteQuery.data.nativeFeeWei, 18)).toFixed(4)} XTZ (${lzBridgeQuoteQuery.data.withdrawalFeeBps === 0 ? "0%" : `${lzBridgeQuoteQuery.data.withdrawalFeeBps / 100}%`} fee)`
+                              : "LayerZero XTZ gas"}
                     </dd>
                   </div>
                 )}
@@ -787,32 +874,50 @@ export function CrossChainActionRail({
                         ? `Retry Deposit on ${targetChainLabel}`
                         : `Deposit ${destSymbol} on ${targetChainLabel}`}
                   </button>
-                ) : (
+                ) : lzBridgeTxHash ? (
                   <div className="space-y-2">
-                    <a
-                      href="https://bridge.etherlink.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() =>
-                        setBridgeStep({
-                          status: "loading",
-                          detail: `Waiting for USDC to arrive on ${targetChainLabel}…`,
-                        })
-                      }
-                      className="flex h-11 w-full items-center justify-center rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover"
-                    >
-                      Bridge USDC via Etherlink Bridge ↗
-                    </a>
+                    <div className="flex items-center justify-between rounded-md border border-border-subtle bg-surface-muted/60 px-3 py-2 text-xs text-secondary">
+                      <span>Delivering via LayerZero…</span>
+                      <a
+                        href={layerZeroScanTxUrl(lzBridgeTxHash)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-accent underline underline-offset-2"
+                      >
+                        Track on LayerZero Scan ↗
+                      </a>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        void targetBalanceQuery.refetch();
-                        void runDirectTargetDeposit();
-                      }}
+                      onClick={() => void targetBalanceQuery.refetch()}
                       className="h-10 w-full rounded-lg border border-border bg-surface text-xs font-medium text-primary hover:bg-surface-muted cursor-pointer"
                     >
-                      I&apos;ve bridged — Deposit on {targetChainLabel}
+                      Check {targetChainLabel} balance
                     </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(busyMessage) || !lzBridgeQuoteQuery.data || (!alreadyAcked && !ackChecked)}
+                      onClick={() => void runInAppLayerZeroBridge()}
+                      className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
+                    >
+                      {busyMessage
+                        ? busyMessage
+                        : lzBridgeQuoteQuery.isLoading
+                          ? "Quoting LayerZero fee…"
+                          : bridgeStep.status === "error"
+                            ? "Retry LayerZero Bridge"
+                            : "Bridge USDC via LayerZero"}
+                    </button>
+                    {lzBridgeQuoteQuery.isError && (
+                      <p role="alert" className="text-center text-xs text-red-700">
+                        {lzBridgeQuoteQuery.error instanceof Error
+                          ? lzBridgeQuoteQuery.error.message
+                          : "Could not fetch live LayerZero bridge quote."}
+                      </p>
+                    )}
                   </div>
                 )
               ) : withdrawStep.status === "success" ? (
