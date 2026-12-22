@@ -1,4 +1,5 @@
 import { encodeAbiParameters, getAddress, isAddress, zeroAddress, type Address, type Hex } from "viem";
+import { isValidTezosImplicitAddress } from "./alias";
 import { NAC_MICHELSON_GATEWAY } from "./config";
 
 export interface NacCallEvmOperation {
@@ -121,15 +122,22 @@ export function buildNacApproveAndDepositBatch(input: {
 
 /**
  * Builds an exact-approval `[approve, depositForSelf]` batch targeting `AtlasNacEntry`.
+ * `AtlasNacEntry` verifies dynamically on-chain via low-level `staticcall` to the
+ * enshrined NAC precompile that `tezosAddress` resolves to `msg.sender`.
  */
 export function buildNacEntryDepositBatch(input: {
   token: Address;
   nacEntry: Address;
+  tezosAddress: string;
   assets: bigint;
   minShares: bigint;
 }): [NacCallEvmOperation, NacCallEvmOperation] {
   const token = assertNonZeroAddress(input.token, "token");
   const nacEntry = assertNonZeroAddress(input.nacEntry, "nacEntry");
+  const tezosAddress = input.tezosAddress.trim();
+  if (!isValidTezosImplicitAddress(tezosAddress)) {
+    throw new Error("Enter a valid Tezos implicit address (tz1, tz2, tz3, or tz4).");
+  }
   assertPositiveAmount(input.assets, "Deposit amount");
   if (input.minShares < 0n) {
     throw new Error("minShares must be non-negative.");
@@ -140,8 +148,8 @@ export function buildNacEntryDepositBatch(input: {
     [nacEntry, input.assets],
   );
   const depositParams = encodeAbiParameters(
-    [{ type: "uint256" }, { type: "uint256" }],
-    [input.assets, input.minShares],
+    [{ type: "string" }, { type: "uint256" }, { type: "uint256" }],
+    [tezosAddress, input.assets, input.minShares],
   );
 
   return [
@@ -152,7 +160,7 @@ export function buildNacEntryDepositBatch(input: {
     }),
     buildCallEvmOperation({
       destination: nacEntry,
-      signature: "depositForSelf(uint256,uint256)",
+      signature: "depositForSelf(string,uint256,uint256)",
       abiParamsHex: depositParams,
     }),
   ];

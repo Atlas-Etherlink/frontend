@@ -153,18 +153,30 @@ describe("NAC %call_evm payload builders", () => {
     const [approveOp, depositOp] = buildNacEntryDepositBatch({
       token: TOKEN,
       nacEntry: NAC_ENTRY,
+      tezosAddress: TZ1_A,
       assets: 100_000_000n,
       minShares: 99_000_000n,
     });
     expect(approveOp.parameter.value.args[0].string).toBe(TOKEN);
     expect(depositOp.parameter.value.args[0].string).toBe(NAC_ENTRY);
-    expect(depositOp.parameter.value.args[1].string).toBe("depositForSelf(uint256,uint256)");
-    const [amt, minShares] = decodeAbiParameters(
-      [{ type: "uint256" }, { type: "uint256" }],
+    expect(depositOp.parameter.value.args[1].string).toBe("depositForSelf(string,uint256,uint256)");
+    const [tzAddr, amt, minShares] = decodeAbiParameters(
+      [{ type: "string" }, { type: "uint256" }, { type: "uint256" }],
       `0x${depositOp.parameter.value.args[2].bytes}` as Hex,
     );
+    expect(tzAddr).toBe(TZ1_A);
     expect(amt).toBe(100_000_000n);
     expect(minShares).toBe(99_000_000n);
+
+    expect(() =>
+      buildNacEntryDepositBatch({
+        token: TOKEN,
+        nacEntry: NAC_ENTRY,
+        tezosAddress: "invalid-tz1",
+        assets: 100n,
+        minShares: 0n,
+      }),
+    ).toThrow("valid Tezos implicit address");
   });
 
   it("builds withdraw and redeem with both receiver and owner strictly equal to callerAlias", () => {

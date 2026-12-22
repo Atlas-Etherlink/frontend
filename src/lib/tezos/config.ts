@@ -3,8 +3,8 @@ import type { NetworkId } from "@/lib/chain-config/networks";
 /** Enshrined Tezos X Michelson -> EVM NAC gateway contract. */
 export const NAC_MICHELSON_GATEWAY = "KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw" as const;
 
-/** Enshrined Tezos X EVM -> Michelson NAC gateway precompile. */
-export const NAC_EVM_PRECOMPILE = "0xff00000000000000000000000000000000000007" as const;
+/** Enshrined Tezos X EVM -> Michelson NAC gateway precompile (EIP-55 checksummed). */
+export const NAC_EVM_PRECOMPILE = "0xfF00000000000000000000000000000000000007" as const;
 
 /** Tezos Michelson chain IDs probed from each network's Michelson RPC. */
 export const TEZOS_CHAIN_IDS: Record<NetworkId, string> = {
