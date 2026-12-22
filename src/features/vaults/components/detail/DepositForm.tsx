@@ -103,13 +103,14 @@ export function DepositForm({ vault }: { vault: VaultOpportunity }) {
     const client = getMainnetClient();
     const vaultAddr = getAddress(vault.vault_address);
     setSwapBusy("Running…");
+    let swapDoneLocal = swapStep.status === "success";
 
     try {
       const walletClient = await flow.getWalletClient();
       let usdcToDeposit = receivedUsdc;
 
       // Step 1: Swap on Tezos X (skip if already completed on retry)
-      if (swapStep.status !== "success") {
+      if (!swapDoneLocal) {
         if (!swapQuoteQuery.data) {
           throw new Error("Swap quote unavailable. Retry quote and try again.");
         }
@@ -148,6 +149,7 @@ export function DepositForm({ vault }: { vault: VaultOpportunity }) {
           detail: `Received ${exact(usdcToDeposit, 6, "USDC")}`,
           txHash: swapRes.swapHash,
         });
+        swapDoneLocal = true;
       }
 
       if (!usdcToDeposit || usdcToDeposit <= 0n) {
@@ -195,7 +197,7 @@ export function DepositForm({ vault }: { vault: VaultOpportunity }) {
       ]);
     } catch (err) {
       const msg = classifyTxError(err).message;
-      if (swapStep.status !== "success") {
+      if (!swapDoneLocal) {
         setSwapStep({ status: "error", errorMessage: msg });
       } else {
         setDepositStep({ status: "error", errorMessage: msg });
