@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { erc20Abi, formatUnits, getAddress, type Address, type Hash } from "viem";
 import { ETHERLINK_CHAIN_ID } from "@/lib/chain-config";
@@ -81,15 +81,25 @@ export function CrossChainActionRail({
   const [swappedUsdcAmount, setSwappedUsdcAmount] = useState<bigint | null>(null);
   const [lzBridgeTxHash, setLzBridgeTxHash] = useState<Hash | null>(null);
   const [withdrawStep, setWithdrawStep] = useState<StepTracker>({ status: "pending" });
+  const pipelineAbortRef = useRef<AbortController | null>(null);
 
   const tabsId = useId();
   const originIsDirectUsdc = selectedToken.symbol === "USDC" && !selectedToken.isNative;
   const needsSwapStep = isUsdcAsset && !originIsDirectUsdc;
 
   useEffect(() => {
+    return () => {
+      pipelineAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!modal) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busyMessage) setModal(null);
+      if (e.key === "Escape" && !busyMessage) {
+        pipelineAbortRef.current?.abort();
+        setModal(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -266,6 +276,7 @@ export function CrossChainActionRail({
         : "—";
 
   const resetDepositSteps = () => {
+    pipelineAbortRef.current?.abort();
     setSwapStep({ status: "pending" });
     setBridgeStep({ status: "pending" });
     setDepositStep({ status: "pending" });
@@ -281,6 +292,11 @@ export function CrossChainActionRail({
     setModal({ kind });
   };
 
+  const closeModal = () => {
+    pipelineAbortRef.current?.abort();
+    setModal(null);
+  };
+
   const requireAckOrRecord = (): boolean => {
     if (!account) return false;
     if (alreadyAcked) return true;
@@ -292,177 +308,234 @@ export function CrossChainActionRail({
     return true;
   };
 
-  const runSwapStep = async (): Promise<bigint | null> => {
-    if (!account || !swapQuoteQuery.data) return null;
-    if (!requireAckOrRecord()) return null;
-    setErrorMessage(null);
-    setBusyMessage("Swapping on Tezos X…");
-    setSwapStep({ status: "loading", detail: "Preparing swap…" });
-
-    try {
-      if (wallet.wrongNetwork) {
-        setSwapStep({ status: "loading", detail: "Switching wallet to Tezos X…" });
-        await wallet.switchNetwork(ETHERLINK_CHAIN_ID);
+  const sleepWithAbort = (ms: number, signal: AbortSignal): Promise<void> =>
+    new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new Error("Deposit cancelled."));
+        return;
       }
-      const originClient = getMainnetClient();
-      const beforeUsdc = await originClient.readContract({
-        address: TEZOS_USDC_TOKEN.address,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [account],
-      });
-      const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
-      const res = await executeTezosXSwap({
-        publicClient: originClient,
-        walletClient,
-        quote: swapQuoteQuery.data,
-        onProgress: (p) => {
-          const stepName = p.step === "approve" ? `${selectedToken.symbol} approval` : "swap";
-          const detail =
-            p.phase === "simulating"
-              ? `Simulating ${stepName}…`
-              : p.phase === "signing"
-                ? `Confirm ${stepName} in wallet…`
-                : "Waiting for Tezos X receipt…";
-          setSwapStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
-        },
-      });
-      const afterUsdc = await originClient.readContract({
-        address: TEZOS_USDC_TOKEN.address,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [account],
-      });
-      const received = afterUsdc > beforeUsdc ? afterUsdc - beforeUsdc : res.receivedAmountEstimate;
-      setSwappedUsdcAmount(received);
-      setSwapStep({
-        status: "success",
-        detail: `Received ${formatTokenAmount(received, 6, "USDC", { compact: false })}`,
-        txHash: res.swapHash,
-        chainId: ETHERLINK_CHAIN_ID,
-      });
-      await queryClient.invalidateQueries({ queryKey: ["atlas", "tezosx-wallet-tokens"] });
-      return received;
-    } catch (err) {
-      const msg = classifyTxError(err).message;
-      setSwapStep({ status: "error", errorMessage: msg });
-      setErrorMessage(msg);
-      return null;
-    } finally {
-      setBusyMessage(null);
-    }
-  };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(new Error("Deposit cancelled."));
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
 
-  const runSolverBridgeAndDeposit = async () => {
-    if (!account || !solverQuoteQuery.data) return;
+  const runDepositPipeline = async () => {
+    if (!account || !destAssetAddr) return;
     if (!requireAckOrRecord()) return;
+
+    pipelineAbortRef.current?.abort();
+    const controller = new AbortController();
+    pipelineAbortRef.current = controller;
+
     setErrorMessage(null);
-    setBusyMessage("Submitting cross-chain deposit…");
-    setBridgeStep({ status: "loading", detail: `Routing via ${solverQuoteQuery.data.provider.toUpperCase()}…` });
+    let swapDoneLocal = !needsSwapStep || swapStep.status === "success";
+    let bridgeDoneLocal = !isUsdcAsset || bridgeStep.status === "success";
+    let usdcAmount: bigint | null = needsSwapStep
+      ? (swappedUsdcAmount ?? swapQuoteQuery.data?.toAmount ?? null)
+      : validInputAmount;
 
     try {
-      if (wallet.wrongNetwork) {
-        await wallet.switchNetwork(ETHERLINK_CHAIN_ID);
+      // Step 1: Swap XTZ / WXTZ / WETH -> USDC on Tezos X (skip if already completed)
+      if (needsSwapStep && !swapDoneLocal) {
+        if (!swapQuoteQuery.data) {
+          throw new Error("Swap quote unavailable. Try again in a moment.");
+        }
+        setBusyMessage(`Swapping ${selectedToken.symbol} → USDC…`);
+        setSwapStep({ status: "loading", detail: "Preparing swap…" });
+
+        const originClient = getMainnetClient();
+        const beforeUsdc = await originClient.readContract({
+          address: TEZOS_USDC_TOKEN.address,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [account],
+        });
+        const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
+        const res = await executeTezosXSwap({
+          publicClient: originClient,
+          walletClient,
+          quote: swapQuoteQuery.data,
+          onProgress: (p) => {
+            const stepName = p.step === "approve" ? `${selectedToken.symbol} approval` : "swap";
+            const detail =
+              p.phase === "simulating"
+                ? `Simulating ${stepName}…`
+                : p.phase === "signing"
+                  ? `Confirm ${stepName} in wallet…`
+                  : "Waiting for Tezos X receipt…";
+            setSwapStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
+          },
+        });
+        const afterUsdc = await originClient.readContract({
+          address: TEZOS_USDC_TOKEN.address,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [account],
+        });
+        const received = afterUsdc > beforeUsdc ? afterUsdc - beforeUsdc : res.receivedAmountEstimate;
+        usdcAmount = received;
+        setSwappedUsdcAmount(received);
+        setSwapStep({
+          status: "success",
+          detail: `Received ${formatTokenAmount(received, 6, "USDC", { compact: false })}`,
+          txHash: res.swapHash,
+          chainId: ETHERLINK_CHAIN_ID,
+        });
+        swapDoneLocal = true;
+        await queryClient.invalidateQueries({ queryKey: ["atlas", "tezosx-wallet-tokens"] });
       }
-      const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
-      const res = await executeCrossChainIntentDeposit({
-        originPublicClient: getMainnetClient(),
-        destinationPublicClient: getPublicClientForChain(vault.chain_id),
-        walletClient,
-        quote: solverQuoteQuery.data,
-        onProgress: (p) => {
-          const detail =
-            p.phase === "simulating"
-              ? "Simulating cross-chain tx…"
-              : p.phase === "signing"
-                ? "Confirm in wallet…"
-                : "Waiting for confirmation…";
-          setBridgeStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
-        },
-      });
-      setBridgeStep({
-        status: "success",
-        detail: `Sent via ${res.provider.toUpperCase()}`,
-        txHash: res.originTxHash,
-        chainId: ETHERLINK_CHAIN_ID,
-      });
-      setDepositStep({
-        status: "success",
-        detail: `Minted Vault V2 shares on ${targetChainLabel}`,
-      });
-      setAmountInput("");
-      setReceiptInfo({
-        chainId: ETHERLINK_CHAIN_ID,
-        hash: res.originTxHash,
-        summary: `Cross-chain deposit submitted via ${res.provider.toUpperCase()}.`,
-      });
-      await queryClient.invalidateQueries({ queryKey: ["atlas"] });
-    } catch (err) {
-      const msg = classifyTxError(err).message;
-      setBridgeStep({ status: "error", errorMessage: msg });
-      setErrorMessage(msg);
-    } finally {
-      setBusyMessage(null);
-    }
-  };
 
-  const runInAppLayerZeroBridge = async () => {
-    if (!account || !lzBridgeQuoteQuery.data) return;
-    if (!requireAckOrRecord()) return;
-    setErrorMessage(null);
-    setBusyMessage("Bridging USDC via LayerZero…");
-    setBridgeStep({ status: "loading", detail: "Preparing LayerZero bridge transaction…" });
-
-    try {
-      if (wallet.wrongNetwork) {
-        setBridgeStep({ status: "loading", detail: "Switching wallet to Tezos X…" });
-        await wallet.switchNetwork(ETHERLINK_CHAIN_ID);
+      if (!usdcAmount || usdcAmount <= 0n) {
+        throw new Error("Could not determine deposit amount.");
       }
-      const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
-      const res = await executeLayerZeroUsdcBridge({
-        publicClient: getMainnetClient(),
-        walletClient,
-        account,
-        quote: lzBridgeQuoteQuery.data,
-        onProgress: (p) => {
-          const detail =
-            p.phase === "simulating"
-              ? "Simulating LayerZero bridge…"
-              : p.phase === "signing"
-                ? "Confirm bridge in wallet…"
-                : "Waiting for Tezos X receipt…";
-          setBridgeStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
-        },
-      });
-      setLzBridgeTxHash(res.hash);
-      setBridgeStep({
-        status: "loading",
-        detail: `Sent on Tezos X — waiting for USDC arrival on ${targetChainLabel}…`,
-        txHash: res.hash,
-        chainId: ETHERLINK_CHAIN_ID,
-      });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["atlas", "tezosx-wallet-tokens"] }),
-        targetBalanceQuery.refetch(),
-      ]);
-    } catch (err) {
-      const msg = classifyTxError(err).message;
-      setBridgeStep({ status: "error", errorMessage: msg });
-      setErrorMessage(msg);
-    } finally {
-      setBusyMessage(null);
-    }
-  };
 
-  const runDirectTargetDeposit = async () => {
-    if (!account || !destAssetAddr || !effectiveUsdcAmount || effectiveUsdcAmount <= 0n) return;
-    if (!requireAckOrRecord()) return;
-    setErrorMessage(null);
-    setBusyMessage(`Depositing on ${targetChainLabel}…`);
-    setDepositStep({ status: "loading", detail: `Checking ${destSymbol} balance on ${targetChainLabel}…` });
-
-    try {
       const targetClient = getPublicClientForChain(vault.chain_id);
+
+      // Step 2: Bridge USDC from Tezos X -> Target chain (skip if already delivered or available)
+      if (isUsdcAsset && !bridgeDoneLocal) {
+        setBusyMessage(`Checking ${targetChainLabel} balance…`);
+        const currentTargetBal = await targetClient.readContract({
+          address: destAssetAddr,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [account],
+        });
+
+        if (currentTargetBal >= usdcAmount) {
+          setBridgeStep({
+            status: "success",
+            detail: `${destSymbol} already on ${targetChainLabel}`,
+          });
+          bridgeDoneLocal = true;
+        } else if (solverQuoteQuery.data && !needsSwapStep) {
+          // 1-tx solver route (Relay / LI.FI contractCalls)
+          setBusyMessage("Submitting cross-chain deposit…");
+          setBridgeStep({
+            status: "loading",
+            detail: `Routing via ${solverQuoteQuery.data.provider.toUpperCase()}…`,
+          });
+          const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
+          const res = await executeCrossChainIntentDeposit({
+            originPublicClient: getMainnetClient(),
+            destinationPublicClient: targetClient,
+            walletClient,
+            quote: solverQuoteQuery.data,
+            onProgress: (p) => {
+              const detail =
+                p.phase === "simulating"
+                  ? "Simulating cross-chain tx…"
+                  : p.phase === "signing"
+                    ? "Confirm in wallet…"
+                    : "Waiting for confirmation…";
+              setBridgeStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
+            },
+          });
+          setBridgeStep({
+            status: "success",
+            detail: `Sent via ${res.provider.toUpperCase()}`,
+            txHash: res.originTxHash,
+            chainId: ETHERLINK_CHAIN_ID,
+          });
+          setDepositStep({
+            status: "success",
+            detail: `Minted Vault V2 shares on ${targetChainLabel}`,
+          });
+          setAmountInput("");
+          setReceiptInfo({
+            chainId: ETHERLINK_CHAIN_ID,
+            hash: res.originTxHash,
+            summary: `Cross-chain deposit submitted via ${res.provider.toUpperCase()}.`,
+          });
+          await queryClient.invalidateQueries({ queryKey: ["atlas"] });
+          return;
+        } else {
+          // Default in-app LayerZero V1 bridge via WrappedTokenBridge
+          let bridgeHash = lzBridgeTxHash;
+          let expectedTargetBal = usdcAmount;
+
+          if (!bridgeHash) {
+            setBusyMessage("Bridging USDC via LayerZero…");
+            setBridgeStep({ status: "loading", detail: "Quoting LayerZero fee…" });
+            const originClient = getMainnetClient();
+            const lzQuote = await quoteLayerZeroUsdcBridge({
+              publicClient: originClient,
+              destinationChainId: vault.chain_id,
+              amount: usdcAmount,
+            });
+            expectedTargetBal = currentTargetBal + lzQuote.amountOut;
+
+            const walletClient = await wallet.getWalletClient(ETHERLINK_CHAIN_ID);
+            const bridgeRes = await executeLayerZeroUsdcBridge({
+              publicClient: originClient,
+              walletClient,
+              account,
+              quote: lzQuote,
+              onProgress: (p) => {
+                const detail =
+                  p.phase === "simulating"
+                    ? "Simulating LayerZero bridge…"
+                    : p.phase === "signing"
+                      ? "Confirm bridge in wallet…"
+                      : "Waiting for Tezos X receipt…";
+                setBridgeStep({ status: "loading", detail, txHash: p.hash, chainId: ETHERLINK_CHAIN_ID });
+              },
+            });
+            bridgeHash = bridgeRes.hash;
+            setLzBridgeTxHash(bridgeHash);
+            void queryClient.invalidateQueries({ queryKey: ["atlas", "tezosx-wallet-tokens"] });
+          }
+
+          // Automatically poll destination chain until bridged USDC arrives
+          setBusyMessage(`Waiting for ${targetChainLabel} delivery…`);
+          const maxPolls = 75; // 75 * 4s = 5 min
+          let delivered = false;
+          for (let attempt = 1; attempt <= maxPolls; attempt++) {
+            const elapsed = attempt * 4;
+            setBridgeStep({
+              status: "loading",
+              detail: `Waiting for LayerZero delivery to ${targetChainLabel}… (${elapsed}s)`,
+              txHash: bridgeHash,
+              chainId: ETHERLINK_CHAIN_ID,
+            });
+            await sleepWithAbort(4_000, controller.signal);
+            const polledBal = await targetClient.readContract({
+              address: destAssetAddr,
+              abi: erc20Abi,
+              functionName: "balanceOf",
+              args: [account],
+            });
+            if (polledBal >= expectedTargetBal || polledBal >= usdcAmount) {
+              delivered = true;
+              break;
+            }
+          }
+
+          if (!delivered) {
+            throw new Error(
+              `Bridge sent on Tezos X; still awaiting LayerZero delivery. Click Retry once funds arrive on ${targetChainLabel}.`,
+            );
+          }
+
+          setBridgeStep({
+            status: "success",
+            detail: `Delivered to ${targetChainLabel}`,
+            txHash: bridgeHash,
+            chainId: ETHERLINK_CHAIN_ID,
+          });
+          bridgeDoneLocal = true;
+          void targetBalanceQuery.refetch();
+        }
+      }
+
+      // Step 3: Approve & deposit exact amount on target chain
+      setBusyMessage(`Depositing on ${targetChainLabel}…`);
+      setDepositStep({ status: "loading", detail: `Reading ${destSymbol} allowance on ${targetChainLabel}…` });
       const depositCtx = await morphoV2Adapter.readDepositContext(
         vault.chain_id,
         destVaultAddr,
@@ -472,18 +545,11 @@ export function CrossChainActionRail({
       if (depositCtx.isDepositGated) {
         throw new Error("This vault enforces an on-chain KYC/permission gate.");
       }
-      const depositAmt =
-        effectiveUsdcAmount <= depositCtx.assetBalance ? effectiveUsdcAmount : depositCtx.assetBalance;
+      const depositAmt = usdcAmount <= depositCtx.assetBalance ? usdcAmount : depositCtx.assetBalance;
       if (depositAmt <= 0n) {
-        throw new Error(
-          `No ${depositCtx.assetSymbol} found on ${targetChainLabel} yet. Complete the bridge step first.`,
-        );
+        throw new Error(`No ${depositCtx.assetSymbol} available on ${targetChainLabel} to deposit.`);
       }
 
-      if (wallet.wrongNetwork) {
-        setDepositStep({ status: "loading", detail: `Switching wallet to ${targetChainLabel}…` });
-        await wallet.switchNetwork(vault.chain_id);
-      }
       const walletClient = await wallet.getWalletClient(vault.chain_id);
       const res = await morphoV2Adapter.executeDeposit({
         publicClient: targetClient,
@@ -504,9 +570,6 @@ export function CrossChainActionRail({
           setDepositStep({ status: "loading", detail, txHash: p.hash, chainId: vault.chain_id });
         },
       });
-      if (bridgeStep.status === "pending") {
-        setBridgeStep({ status: "success", detail: `${destSymbol} ready on ${targetChainLabel}` });
-      }
       setDepositStep({
         status: "success",
         detail: `Deposited ${formatTokenAmount(depositAmt, depositCtx.assetDecimals, depositCtx.assetSymbol, { compact: false })}`,
@@ -521,10 +584,24 @@ export function CrossChainActionRail({
       });
       await queryClient.invalidateQueries({ queryKey: ["atlas"] });
     } catch (err) {
+      if (controller.signal.aborted) return;
       const msg = classifyTxError(err).message;
-      setDepositStep({ status: "error", errorMessage: msg });
+      if (!swapDoneLocal) {
+        setSwapStep({ status: "error", errorMessage: msg });
+      } else if (!bridgeDoneLocal) {
+        setBridgeStep((prev) => ({
+          ...prev,
+          status: "error",
+          errorMessage: msg,
+        }));
+      } else {
+        setDepositStep({ status: "error", errorMessage: msg });
+      }
       setErrorMessage(msg);
     } finally {
+      if (pipelineAbortRef.current === controller) {
+        pipelineAbortRef.current = null;
+      }
       setBusyMessage(null);
     }
   };
@@ -556,9 +633,6 @@ export function CrossChainActionRail({
       return;
     }
     try {
-      if (wallet.wrongNetwork) {
-        await wallet.switchNetwork(vault.chain_id);
-      }
       const walletClient = await wallet.getWalletClient(vault.chain_id);
       const res = await morphoV2Adapter.executeWithdraw({
         publicClient: getPublicClientForChain(vault.chain_id),
@@ -657,12 +731,8 @@ export function CrossChainActionRail({
   ];
 
   const allDepositDone = depositStep.status === "success";
-  const swapDone = !needsSwapStep || swapStep.status === "success";
-  const targetBalanceEnough =
-    targetBalanceQuery.data !== undefined &&
-    effectiveUsdcAmount !== null &&
-    effectiveUsdcAmount > 0n &&
-    targetBalanceQuery.data >= effectiveUsdcAmount;
+  const anyDepositError =
+    swapStep.status === "error" || bridgeStep.status === "error" || depositStep.status === "error";
 
   const modalContent =
     typeof document !== "undefined" && modal
@@ -673,7 +743,7 @@ export function CrossChainActionRail({
             aria-labelledby={`${tabsId}-modal-title`}
             className="fixed inset-0 z-100 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
             onClick={() => {
-              if (!busyMessage) setModal(null);
+              if (!busyMessage) closeModal();
             }}
           >
             <div
@@ -687,7 +757,7 @@ export function CrossChainActionRail({
                 <button
                   type="button"
                   disabled={Boolean(busyMessage)}
-                  onClick={() => setModal(null)}
+                  onClick={closeModal}
                   aria-label="Close modal"
                   className="flex h-7 w-7 items-center justify-center rounded-md text-secondary hover:bg-surface-muted hover:text-primary cursor-pointer"
                 >
@@ -830,100 +900,52 @@ export function CrossChainActionRail({
                 allDepositDone ? (
                   <button
                     type="button"
-                    onClick={() => setModal(null)}
+                    onClick={closeModal}
                     className="h-11 w-full rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-700 cursor-pointer"
                   >
                     Done
                   </button>
-                ) : !swapDone ? (
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || !swapQuoteQuery.data || (!alreadyAcked && !ackChecked)}
-                    onClick={() => void runSwapStep()}
-                    className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {busyMessage
-                      ? busyMessage
-                      : swapStep.status === "error"
-                        ? `Retry Swap ${selectedToken.symbol} → USDC`
-                        : `Step 1: Swap ${selectedToken.symbol} → USDC`}
-                  </button>
-                ) : solverAvailable ? (
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || (!alreadyAcked && !ackChecked)}
-                    onClick={() => void runSolverBridgeAndDeposit()}
-                    className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {busyMessage
-                      ? busyMessage
-                      : bridgeStep.status === "error"
-                        ? "Retry Cross-Chain Deposit"
-                        : "Bridge & Deposit"}
-                  </button>
-                ) : targetBalanceEnough ? (
-                  <button
-                    type="button"
-                    disabled={Boolean(busyMessage) || (!alreadyAcked && !ackChecked)}
-                    onClick={() => void runDirectTargetDeposit()}
-                    className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    {busyMessage
-                      ? busyMessage
-                      : depositStep.status === "error"
-                        ? `Retry Deposit on ${targetChainLabel}`
-                        : `Deposit ${destSymbol} on ${targetChainLabel}`}
-                  </button>
-                ) : lzBridgeTxHash ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between rounded-md border border-border-subtle bg-surface-muted/60 px-3 py-2 text-xs text-secondary">
-                      <span>Delivering via LayerZero…</span>
-                      <a
-                        href={layerZeroScanTxUrl(lzBridgeTxHash)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-accent underline underline-offset-2"
-                      >
-                        Track on LayerZero Scan ↗
-                      </a>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void targetBalanceQuery.refetch()}
-                      className="h-10 w-full rounded-lg border border-border bg-surface text-xs font-medium text-primary hover:bg-surface-muted cursor-pointer"
-                    >
-                      Check {targetChainLabel} balance
-                    </button>
-                  </div>
                 ) : (
                   <div className="space-y-2">
+                    {lzBridgeTxHash && bridgeStep.status !== "success" && (
+                      <div className="flex items-center justify-between rounded-md border border-border-subtle bg-surface-muted/60 px-3 py-2 text-xs text-secondary">
+                        <span>LayerZero delivery in progress</span>
+                        <a
+                          href={layerZeroScanTxUrl(lzBridgeTxHash)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-accent underline underline-offset-2"
+                        >
+                          Track on LayerZero Scan ↗
+                        </a>
+                      </div>
+                    )}
                     <button
                       type="button"
-                      disabled={Boolean(busyMessage) || !lzBridgeQuoteQuery.data || (!alreadyAcked && !ackChecked)}
-                      onClick={() => void runInAppLayerZeroBridge()}
+                      disabled={
+                        Boolean(busyMessage) ||
+                        (needsSwapStep && swapStep.status !== "success" && !swapQuoteQuery.data) ||
+                        (!alreadyAcked && !ackChecked)
+                      }
+                      onClick={() => void runDepositPipeline()}
                       className="h-11 w-full rounded-lg bg-brand-black text-sm font-medium text-white hover:bg-brand-black-hover disabled:opacity-50 cursor-pointer"
                     >
                       {busyMessage
                         ? busyMessage
-                        : lzBridgeQuoteQuery.isLoading
-                          ? "Quoting LayerZero fee…"
-                          : bridgeStep.status === "error"
-                            ? "Retry LayerZero Bridge"
-                            : "Bridge USDC via LayerZero"}
+                        : anyDepositError
+                          ? "Retry"
+                          : needsSwapStep
+                            ? "Start Swap, Bridge & Deposit"
+                            : isUsdcAsset
+                              ? "Bridge & Deposit"
+                              : "Confirm & Deposit"}
                     </button>
-                    {lzBridgeQuoteQuery.isError && (
-                      <p role="alert" className="text-center text-xs text-red-700">
-                        {lzBridgeQuoteQuery.error instanceof Error
-                          ? lzBridgeQuoteQuery.error.message
-                          : "Could not fetch live LayerZero bridge quote."}
-                      </p>
-                    )}
                   </div>
                 )
               ) : withdrawStep.status === "success" ? (
                 <button
                   type="button"
-                  onClick={() => setModal(null)}
+                  onClick={closeModal}
                   className="h-11 w-full rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   Done

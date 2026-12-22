@@ -122,7 +122,8 @@ export function useDepositFlow(vault: VaultOpportunity) {
     authenticated: txWallet.authenticated,
     login: txWallet.login,
     account,
-    wrongNetwork: txWallet.wrongNetwork,
+    // Deposit actions auto-switch the connected wallet to Tezos X inside getWalletClient().
+    wrongNetwork: false,
     switchNetwork,
     context,
     input,
