@@ -5,6 +5,7 @@ import Link from "next/link";
 import React, { useMemo, useState } from "react";
 import { formatUnits, getAddress } from "viem";
 import { TestnetPanel } from "@/components/network/TestnetPanel";
+import { TezosWalletModal } from "@/components/modals/TezosWalletModal";
 import { AddressLink } from "@/components/ui/AddressLink";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TokenIcon } from "@/components/ui/TokenIcon";
@@ -26,6 +27,7 @@ import { formatApy, formatCurrency, shortAddress } from "@/lib/utils/formatters"
 import { formatTokenAmount } from "@/lib/utils/onchain-format";
 import { readWithdrawContext, withdrawableNow, type WithdrawContext } from "@/lib/vault-actions";
 import { useNetwork } from "@/store/network";
+import { useTezosAccount } from "@/store/tezos-account";
 
 interface PortfolioPosition {
   id: string;
@@ -78,8 +80,12 @@ function toPortfolioPosition(vault: VaultOpportunity, context: WithdrawContext):
 export default function PortfolioPage() {
   const { network } = useNetwork();
   const wallet = useTxWallet();
+  const tezosAccount = useTezosAccount();
   const { account } = wallet;
+  const effectiveAccount = account ?? tezosAccount.evmAlias ?? undefined;
+  const isViewingTezosAlias = !account && Boolean(tezosAccount.evmAlias);
   const [chainFilter, setChainFilter] = useState<ChainFilter>("");
+  const [isTezosModalOpen, setIsTezosModalOpen] = useState(false);
 
   const vaultsQuery = useQuery({
     queryKey: ["atlas", "vaults", "v1"],
@@ -95,17 +101,17 @@ export default function PortfolioPage() {
         items: [],
         policy_notice: "",
       },
-    enabled: network.hasApprovedVaults && Boolean(account),
+    enabled: network.hasApprovedVaults && Boolean(effectiveAccount),
   });
 
-  const idleTokensQuery = useTezosWalletTokens(network.hasApprovedVaults ? account : null);
+  const idleTokensQuery = useTezosWalletTokens(network.hasApprovedVaults ? effectiveAccount : undefined);
 
   const mainnetVaults = (vaultsQuery.data?.items ?? []).filter((v) => v.chain_id === ETHERLINK_CHAIN_ID);
   const vaultKeys = mainnetVaults.map((v) => v.vault_address.toLowerCase()).join(",");
 
   const positionsQuery = useQuery({
-    queryKey: ["atlas", "portfolio-positions", "v1", ETHERLINK_CHAIN_ID, account?.toLowerCase(), vaultKeys],
-    enabled: network.hasApprovedVaults && Boolean(account) && mainnetVaults.length > 0,
+    queryKey: ["atlas", "portfolio-positions", "v1", ETHERLINK_CHAIN_ID, effectiveAccount?.toLowerCase(), vaultKeys],
+    enabled: network.hasApprovedVaults && Boolean(effectiveAccount) && mainnetVaults.length > 0,
     staleTime: 15_000,
     retry: 1,
     queryFn: async (): Promise<PortfolioPosition[]> => {
@@ -114,7 +120,7 @@ export default function PortfolioPage() {
         mainnetVaults.map(async (vault) => {
           const context = await readWithdrawContext(client, {
             vault: getAddress(vault.vault_address),
-            account: account!,
+            account: effectiveAccount!,
             registryAsset: vault.asset?.address ?? null,
           });
           return context.shareBalance > 0n ? toPortfolioPosition(vault, context) : null;
@@ -128,8 +134,8 @@ export default function PortfolioPage() {
   const externalV2Keys = externalV2Vaults.map((v) => `${v.chain_id}:${v.vault_address.toLowerCase()}`).join(",");
 
   const externalPositionsQuery = useQuery({
-    queryKey: ["atlas", "portfolio-v2-positions", "v1", account?.toLowerCase(), externalV2Keys],
-    enabled: network.hasApprovedVaults && Boolean(account) && externalV2Vaults.length > 0,
+    queryKey: ["atlas", "portfolio-v2-positions", "v1", effectiveAccount?.toLowerCase(), externalV2Keys],
+    enabled: network.hasApprovedVaults && Boolean(effectiveAccount) && externalV2Vaults.length > 0,
     staleTime: 20_000,
     retry: 0,
     queryFn: async (): Promise<PortfolioPosition[]> => {
@@ -138,7 +144,7 @@ export default function PortfolioPage() {
           const context = await morphoV2Adapter.readWithdrawContext(
             vault.chain_id,
             getAddress(vault.vault_address),
-            account!,
+            effectiveAccount!,
             vault.asset?.address ?? null,
           );
           return context.shareBalance > 0n ? toPortfolioPosition(vault, context) : null;
@@ -156,15 +162,15 @@ export default function PortfolioPage() {
   const midnightKeys = midnightMarkets.map((v) => `${v.chain_id}:${v.vault_address.toLowerCase()}`).join(",");
 
   const midnightPositionsQuery = useQuery({
-    queryKey: ["atlas", "portfolio-midnight-positions", "v1", account?.toLowerCase(), midnightKeys],
-    enabled: network.hasApprovedVaults && Boolean(account) && midnightMarkets.length > 0,
+    queryKey: ["atlas", "portfolio-midnight-positions", "v1", effectiveAccount?.toLowerCase(), midnightKeys],
+    enabled: network.hasApprovedVaults && Boolean(effectiveAccount) && midnightMarkets.length > 0,
     staleTime: 30_000,
     retry: 0,
     queryFn: async (): Promise<PortfolioPosition[]> => {
       const settled = await Promise.allSettled(
         midnightMarkets.map(async (vault) => {
           const marketId = vault.market_id ?? vault.vault_address;
-          const pos = await morphoMidnightAdapter.fetchUserPosition(marketId, account!);
+          const pos = await morphoMidnightAdapter.fetchUserPosition(marketId, effectiveAccount!);
           if (!pos || pos.creditUnits <= 0n) return null;
           const decimals = vault.asset?.decimals ?? 6;
           return {
@@ -241,11 +247,11 @@ export default function PortfolioPage() {
 
       {!network.hasApprovedVaults ? (
         <TestnetPanel network={network} />
-      ) : !wallet.ready ? (
+      ) : !wallet.ready && !effectiveAccount ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-sm text-secondary">
           Loading wallet…
         </div>
-      ) : !wallet.authenticated || !account ? (
+      ) : !effectiveAccount ? (
         <section className="rounded-xl border border-border bg-surface p-6">
           <h2 className="text-base font-semibold text-primary">
             Connect a wallet to view positions
@@ -261,6 +267,13 @@ export default function PortfolioPage() {
             >
               Connect wallet
             </button>
+            <button
+              type="button"
+              onClick={() => setIsTezosModalOpen(true)}
+              className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-surface px-4 text-sm font-medium text-primary transition-colors duration-150 hover:bg-surface-muted cursor-pointer"
+            >
+              Track Tezos tz1 (NAC)
+            </button>
             <Link
               href="/"
               className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-primary transition-colors duration-150 hover:bg-surface-muted"
@@ -271,6 +284,31 @@ export default function PortfolioPage() {
         </section>
       ) : (
         <div className="space-y-6">
+          {tezosAccount.tezosAddress && tezosAccount.evmAlias && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-secondary">
+                <span className="font-medium text-primary">Tezos tz1 (NAC Alias)</span>
+                <span className="font-mono text-primary">
+                  {tezosAccount.tezosAddress.slice(0, 7)}…{tezosAccount.tezosAddress.slice(-4)}
+                </span>
+                <span aria-hidden="true">→</span>
+                <AddressLink address={tezosAccount.evmAlias} chainId={ETHERLINK_CHAIN_ID} />
+                {isViewingTezosAlias && (
+                  <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-secondary">
+                    Read-only preview
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTezosModalOpen(true)}
+                className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary transition-colors duration-150 hover:bg-surface-muted cursor-pointer"
+              >
+                Manage tz1
+              </button>
+            </section>
+          )}
+
           {/* KPI Summary Grid */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-border bg-surface p-4">
@@ -306,7 +344,7 @@ export default function PortfolioPage() {
                 <p className="text-2xl font-semibold tracking-tight text-primary tabular-nums">
                   {allPositions.length}
                 </p>
-                <AddressLink address={account} chainId={ETHERLINK_CHAIN_ID} label="Wallet" />
+                <AddressLink address={effectiveAccount} chainId={ETHERLINK_CHAIN_ID} label="Wallet" />
               </div>
             </div>
           </div>
@@ -495,6 +533,8 @@ export default function PortfolioPage() {
           </section>
         </div>
       )}
+
+      <TezosWalletModal isOpen={isTezosModalOpen} onClose={() => setIsTezosModalOpen(false)} />
     </div>
   );
 }

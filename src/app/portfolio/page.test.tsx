@@ -4,6 +4,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoreProvider } from "@/components/providers/StoreProvider";
 import { networkStore } from "@/store/network";
+import { disconnectTezosAccount, tezosAccountStore } from "@/store/tezos-account";
 import PortfolioPage from "./page";
 
 const walletState = vi.hoisted(() => ({
@@ -95,6 +96,7 @@ function renderPortfolio() {
 describe("Portfolio Page", () => {
   beforeEach(() => {
     networkStore.setState({ networkId: "mainnet" });
+    disconnectTezosAccount();
     walletState.ready = true;
     walletState.authenticated = false;
     walletState.account = undefined;
@@ -104,7 +106,10 @@ describe("Portfolio Page", () => {
     v2WithdrawCtxMock.mockReset();
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    disconnectTezosAccount();
+    cleanup();
+  });
 
   it("asks signed-out users to connect a wallet and never invents $0.00 totals", () => {
     renderPortfolio();
@@ -206,5 +211,37 @@ describe("Portfolio Page", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "No active positions across Tezos X, Base, or Ethereum." }),
     ).toBeInTheDocument();
+  });
+
+  it("tracks a linked Tezos tz1 account via its resolved EVM alias", async () => {
+    const evmAlias = "0x1111111111111111111111111111111111111111" as const;
+    tezosAccountStore.setState({
+      tezosAddress: "tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb",
+      evmAlias,
+      networkId: "mainnet",
+      status: "connected",
+      error: null,
+    });
+    withdrawCtxMock.mockResolvedValue({
+      asset: "0x796Ea11Fa2dD751eD01b53C372fFDB4AAa8f00F9",
+      assetDecimals: 6,
+      assetSymbol: "USDC",
+      shareDecimals: 18,
+      shareBalance: 250_000_000_000_000_000_000n,
+      positionAssets: 250_000_000n,
+      maxWithdraw: 250_000_000n,
+      maxRedeem: 250_000_000_000_000_000_000n,
+      blockNumber: 59_397_015n,
+    });
+
+    renderPortfolio();
+    expect(await screen.findByText("Tezos tz1 (NAC Alias)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage tz1" })).toBeInTheDocument();
+    expect(screen.getByText("Read-only preview")).toBeInTheDocument();
+    expect((await screen.findAllByText("250 USDC")).length).toBeGreaterThanOrEqual(2);
+    expect(withdrawCtxMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ account: evmAlias }),
+    );
   });
 });
